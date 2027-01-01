@@ -7,9 +7,10 @@ import { Charts, HeroMetrics, heroMetricIds } from "../model/presentation.ts";
 import type { ChartDef, ChartId, HeroMetricDef, HeroMetricId } from "../model/presentation.ts";
 import { asInstant, dayKeyOf, dayRange, formatTime, hourOf, MINUTE, toMinute } from "../model/time.ts";
 import type { CategoryForecast, DayKey, ForecastSet, Instant, NumberForecast, Selection, TimeRange } from "../model/types.ts";
-import { chartSummaries, chartTitles, dayLabels, daylightWords, metricLabels, NO_VALUE, skyWords, tideColumns, tideWords, trendWords, upTo, words } from "./copy.ts";
-import { compassName, downwind, formatNumber, formatRange, formatStatus, spoken, unitSuffix, unitSymbol, withUnit } from "./format.ts";
-import type { AppState, ChartVM, CursorVM, DayStats, DaySummaryVM, HeroMetricVM, SelectionVM, SourceVM, Status, TableVM } from "./types.ts";
+import { FRESH_MS } from "../service/cache.ts";
+import { chartSummaries, chartTitles, dayLabels, daylightWords, dayTableColumns, dayTableTitle, maxGust, metricLabels, NO_VALUE, skyWords, tideColumns, tideWords, trendWords, updateLine, upTo, windFrom, words } from "./copy.ts";
+import { compassName, downwind, formatNumber, formatRange, formatStatus, formatWhen, spoken, unitSuffix, unitSymbol, withUnit } from "./format.ts";
+import type { AppState, ChartVM, CursorVM, DayStats, DaySummaryVM, DayTableRowVM, DayTableVM, HeroMetricVM, SelectionVM, SourceVM, Status, TableVM } from "./types.ts";
 
 /** Today and the 15 days after it: as far as the forecast goes. */
 export const AVAILABLE_DAYS = 16;
@@ -179,7 +180,7 @@ const valuesOf = (readings: readonly NumberForecast[]): number[] => readings.fla
 const least = (values: readonly number[]): number | null => (values.length ? Math.min(...values) : null);
 const most = (values: readonly number[]): number | null => (values.length ? Math.max(...values) : null);
 
-const dayStats = lastCall((set: ForecastSet, start: Instant, end: Instant): DayStats => {
+function statsIn(set: ForecastSet, start: Instant, end: Instant): DayStats {
   const range = { start, end };
   // An hourly total is stamped at the end of its hour, so the day's hours are those in (start, end].
   const hours = { start: asInstant(start + 1), end: asInstant(end + 1) };
@@ -209,7 +210,9 @@ const dayStats = lastCall((set: ForecastSet, start: Instant, end: Instant): DayS
     humidityMin: least(humidity),
     humidityMax: most(humidity),
   };
-});
+}
+
+const dayStats = lastCall(statsIn);
 
 /** Shared by the day summary and the chart lines, so the figures are computed once. */
 export const selectDayStats = (set: ForecastSet, { start, end }: TimeRange): DayStats => dayStats(set, start, end);
@@ -376,3 +379,70 @@ const sources = lastCall((set: ForecastSet, nowMinute: Instant): SourceVM[] =>
 );
 
 export const selectSources = (set: ForecastSet, now: Instant): SourceVM[] => sources(set, toMinute(now));
+
+/** Wall-clock hours the day table's rows start at; the last one closes the last row. */
+const ROW_HOURS = [4, 7, 10, 13, 16, 19, 21];
+
+/** Stepping by the hour keeps the rows on the wall clock across DST changes, as the chart ticks are. */
+function rowWindows(day: DayKey): TimeRange[] {
+  const { start, end } = dayRange(day, 1);
+  const edges: Instant[] = [];
+  for (let t = start; t < end; t = asInstant(t + 60 * MINUTE)) if (ROW_HOURS.includes(hourOf(t))) edges.push(t);
+  return edges.slice(1).map((to, i) => ({ start: edges[i]!, end: to }));
+}
+
+function dayRow(set: ForecastSet, window: TimeRange, nowMinute: Instant): DayTableRowVM {
+  const { start, end } = window;
+  // Not the memoised day stats: six windows would evict the day's on every call.
+  const stats = statsIn(set, start, end);
+  const trend = trendAt(set, "tide", start);
+  const extreme = (["highTide", "lowTide"] as const)
+    .flatMap((type) => numbersIn(set, type, window))
+    .filter((f) => f.value !== null)
+    .sort((a, b) => a.time - b.time)[0];
+  const direction = valueAt(set, "windDirection", start);
+  const speed = valueAt(set, "wind", start);
+  const sky = categoryAt(set, "sky", start) as Sky | null;
+  // A total that rounds to zero is not rain worth a line.
+  const wet = stats.rainTotal !== null && Number(formatNumber("precipitationAmount", stats.rainTotal)) > 0;
+  const chance = stats.rainChanceMax === null ? "" : ` · ${withUnit("precipitationChance", stats.rainChanceMax)}`;
+  return {
+    time: formatTime(start, "tick"),
+    tide: withUnit("tide", valueAt(set, "tide", start)),
+    ...(trend && { trend }),
+    trendWord: trend ? trendWords[trend] : "",
+    extreme: extreme
+      ? `${extreme.type === "highTide" ? tideWords.highTide : tideWords.lowTide} ${formatTime(extreme.time, "clock")} · ${withUnit(extreme.type, extreme.value)}`
+      : "",
+    wind: withUnit("wind", speed),
+    ...(direction !== null && { rotateDeg: downwind(direction) }),
+    windFrom: direction === null ? "" : windFrom(compassName(Math.round(direction))),
+    gust: maxGust(formatNumber("windGust", stats.gustMax)),
+    temp: withUnit("temperature", valueAt(set, "temperature", start)),
+    sky: sky === null ? NO_VALUE : skyWords[sky],
+    rain: wet ? `${withUnit("precipitationAmount", stats.rainTotal)}${chance}` : "",
+    current: nowMinute >= start && nowMinute < end,
+  };
+}
+
+const dayTable = lastCall((set: ForecastSet, day: DayKey, nowMinute: Instant): DayTableVM => {
+  const rows = rowWindows(day).map((window) => dayRow(set, window, nowMinute));
+  const source = set.status.openMeteo;
+  const fetchedAt = "fetchedAt" in source ? source.fetchedAt : undefined;
+  const times = fetchedAt === undefined ? undefined : {
+    updated: formatWhen(fetchedAt, nowMinute),
+    refresh: formatWhen(asInstant(fetchedAt + FRESH_MS), nowMinute),
+  };
+  const hasData = rows.some((r) => [r.wind, r.temp, r.sky].some((value) => value !== NO_VALUE));
+  return {
+    title: dayTableTitle,
+    columns: dayTableColumns,
+    rows,
+    updated: updateLine(times),
+    status: rangeStatus(set, "openMeteo", hasData, nowMinute),
+  };
+});
+
+/** The first selected day in 3-hour rows. */
+export const selectDayTable = (state: AppState, set: ForecastSet, now: Instant): DayTableVM =>
+  dayTable(set, state.selection.startDay, toMinute(now));

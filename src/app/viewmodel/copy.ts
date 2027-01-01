@@ -40,6 +40,20 @@ export const dayLabels = {
   rain: "Rain", highLow: "High / low", sky: "Sky", wind: "Wind", gusts: "Gusts", humidity: "Humidity",
 } as const;
 
+/** The 3-hour table: its title and column headers, in screen order. */
+export const dayTableTitle = "Every 3 hours";
+export const dayTableColumns = ["Time", "Tide", "Wind", "Temp", "Weather"] as const;
+
+export const maxGust = (speed: string): string => `max ${speed}`;
+export const windFrom = (direction: string): string => `from ${direction}`;
+
+/** The line under the table; the times are formatted, and left out before the first fetch. */
+export const updateLine = (times?: { updated: string; refresh: string }): string => [
+  ...(times ? [`Updated ${times.updated}`, `refreshes after ${times.refresh}`] : []),
+  "Forecast: Open-Meteo (best match)",
+  "Tides: NOAA predictions",
+].join(" · ");
+
 export const upTo = (value: string): string => `to ${value}`;
 
 /** The line under a chart; the arguments are formatted values, and a missing second one is left out. */

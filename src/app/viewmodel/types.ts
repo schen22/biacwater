@@ -59,6 +59,40 @@ export interface DaySummaryVM {
   readonly status: Status;
 }
 
+/** One 3-hour row of the day table; every string is ready to show. */
+export interface DayTableRowVM {
+  readonly time: string;
+  /** Height at the row start. */
+  readonly tide: string;
+  readonly trend?: Trend;
+  /** The trend in words; "" when there is none. */
+  readonly trendWord: string;
+  /** "High 2:15 PM · 5.1 ft" when a high or low falls in the window, else "". */
+  readonly extreme: string;
+  readonly wind: string;
+  /** The arrow points downwind. */
+  readonly rotateDeg?: number;
+  /** "from E", for screen readers; "" when unknown. */
+  readonly windFrom: string;
+  /** "max 12": the window's highest gust. */
+  readonly gust: string;
+  readonly temp: string;
+  readonly sky: string;
+  /** "0.05 in · 63%"; "" when no rain falls in the window. */
+  readonly rain: string;
+  /** Now is inside the window. */
+  readonly current: boolean;
+}
+
+export interface DayTableVM {
+  readonly title: string;
+  readonly columns: readonly string[];
+  readonly rows: readonly DayTableRowVM[];
+  /** When the forecast was fetched, when it refreshes, and where it comes from. */
+  readonly updated: string;
+  readonly status: Status;
+}
+
 /** The hover card and the range input. */
 export interface CursorVM {
   readonly t: Instant;

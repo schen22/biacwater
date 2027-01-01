@@ -52,9 +52,11 @@ export function spoken(type: NumberTypeId, text: string): string {
   return `${text} ${text === "1" || text === `${MINUS}1` ? one : many}`;
 }
 
+/** A time that is not on today's (Pacific) date shows the date too. */
+export const formatWhen = (t: Instant, now: Instant): string => formatTime(t, dayKeyOf(t) === dayKeyOf(now) ? "clock" : "full");
+
 export function formatStatus(source: SourceId, status: SourceStatus, now: Instant): Status {
-  // A time that is not on today's (Pacific) date shows the date too.
-  const asOf = (t: Instant): string => `${words.asOf} ${formatTime(t, dayKeyOf(t) === dayKeyOf(now) ? "clock" : "full")}`;
+  const asOf = (t: Instant): string => `${words.asOf} ${formatWhen(t, now)}`;
   switch (status.state) {
     case "loading": return { state: LoadState.loading, note: words.loading };
     case "fresh": return { state: LoadState.fresh };

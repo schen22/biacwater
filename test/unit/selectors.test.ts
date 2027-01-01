@@ -10,7 +10,7 @@ import type { CategoryForecast, Forecast, ForecastSet, Instant, NumberForecast, 
 import { parseOpenMeteo } from "../../src/app/service/providers/open-meteo.ts";
 import { init, moveCursor, pickDate } from "../../src/app/viewmodel/actions.ts";
 import {
-  fitRange, selectChart, selectCursor, selectDayStats, selectDaySummary, selectHeroMetrics, selectSelection, selectSources, selectTideTable,
+  fitRange, selectChart, selectCursor, selectDayStats, selectDaySummary, selectDayTable, selectHeroMetrics, selectSelection, selectSources, selectTideTable,
 } from "../../src/app/viewmodel/selectors.ts";
 
 const today = parseDayKey("2026-12-31")!;
@@ -293,4 +293,69 @@ test("selectors: chart summaries for temperature, rain and wind; none for tide",
   assert.equal(summary("tide"), undefined);
   const none = { ...set, forecasts: {} };
   assert.deepEqual([summary("temperature", none), summary("precipitation", none), summary("wind", none)], [undefined, undefined, undefined]);
+});
+
+const hourly = (type: NumberTypeId, value: (h: number) => number): NumberForecast[] =>
+  Array.from({ length: 25 }, (_, h) => num(type, at(h), value(h)));
+const tableSet: ForecastSet = {
+  forecasts: {
+    tide: hourly("tide", (h) => h / 2),
+    highTide: [num("highTide", at(14, 15), 5.1)],
+    lowTide: [num("lowTide", at(7), 0.4)],
+    wind: hourly("wind", () => 7),
+    windGust: hourly("windGust", (h) => (h === 5 ? 12 : h === 7 ? 20 : 9)),
+    windDirection: hourly("windDirection", () => 90),
+    temperature: hourly("temperature", (h) => 40 + h),
+    // Stamped at the end of their hour: 10:00 belongs to the 7a row.
+    precipitationAmount: hourly("precipitationAmount", (h) => (h === 10 ? 0.05 : 0)),
+    precipitationChance: hourly("precipitationChance", (h) => (h === 10 ? 63 : 5)),
+    sky: Array.from({ length: 25 }, (_, h) => cat("sky", at(h), "cloudy")),
+  },
+  status: set.status,
+};
+
+test("day table: six rows from 4a; last window ends at 9p; wall-clock across DST", () => {
+  const { rows, title, columns } = selectDayTable(state, tableSet, at(15, 15));
+  assert.equal(title, "Every 3 hours");
+  assert.deepEqual(columns, ["Time", "Tide", "Wind", "Temp", "Weather"]);
+  assert.deepEqual(rows.map((r) => r.time), ["4a", "7a", "10a", "1p", "4p", "7p"]);
+  assert.deepEqual(rows.map((r) => r.temp), [44, 47, 50, 53, 56, 59].map((t) => `${t}°F`));
+  const late: ForecastSet = { ...tableSet, forecasts: { windGust: [num("windGust", at(20), 11), num("windGust", at(21), 30)] } };
+  assert.equal(selectDayTable(state, late, at(15, 15)).rows[5]!.gust, "max 11");
+  for (const key of ["2027-03-14", "2026-11-01"]) {
+    const day = parseDayKey(key)!;
+    const changed = { ...state, selection: { startDay: day, days: 2 } };
+    assert.deepEqual(selectDayTable(changed, tableSet, at(15)).rows.map((r) => r.time), ["4a", "7a", "10a", "1p", "4p", "7p"], key);
+  }
+});
+
+test("day table: tide high/low inside a window; max gust; rain total and chance only when it rains", () => {
+  const { rows } = selectDayTable(state, tableSet, at(15, 15));
+  assert.deepEqual(rows.map((r) => r.extreme), ["", "Low 7:00 AM · 0.4\u2009ft", "", "High 2:15 PM · 5.1\u2009ft", "", ""]);
+  assert.deepEqual([rows[0]!.tide, rows[0]!.trendWord, rows[0]!.wind, rows[0]!.rotateDeg, rows[0]!.windFrom], ["2.0\u2009ft", "Rising", "7\u2009kt", 270, "from E"]);
+  assert.deepEqual(rows.map((r) => r.gust), ["max 12", "max 20", "max 9", "max 9", "max 9", "max 9"]);
+  assert.deepEqual(rows.map((r) => r.rain), ["", "0.05\u2009in · 63%", "", "", "", ""]);
+  assert.equal(rows[0]!.sky, "Cloudy");
+});
+
+test("day table: current row only on today; missing data shows a dash", () => {
+  const current = (now: Instant, s = state) => selectDayTable(s, tableSet, now).rows.map((r) => r.current);
+  assert.deepEqual(current(at(15, 15)), [false, false, false, true, false, false]);
+  assert.deepEqual(current(at(16)), [false, false, false, false, true, false]);
+  assert.deepEqual(current(at(21)), Array(6).fill(false));
+  assert.deepEqual(current(at(15), pickDate(state, parseDayKey("2027-01-01")!, at(15))), Array(6).fill(false));
+  const empty = selectDayTable(state, { ...tableSet, forecasts: {} }, at(15, 15));
+  assert.deepEqual(empty.rows[0], {
+    time: "4a", tide: "—", trendWord: "", extreme: "", wind: "—", windFrom: "", gust: "max —", temp: "—", sky: "—", rain: "", current: false,
+  });
+  assert.deepEqual(empty.status, { state: "fresh", note: "No forecast for this date" });
+});
+
+test("day table: update line from the fetch time and cache period; loading omits times", () => {
+  const credit = "Forecast: Open-Meteo (best match) · Tides: NOAA predictions";
+  assert.equal(selectDayTable(state, tableSet, at(8)).updated, `Updated 7:42 AM · refreshes after 8:12 AM · ${credit}`);
+  const loading: ForecastSet = { forecasts: {}, status: { noaa: fresh, openMeteo: { state: "loading" } } };
+  const vm = selectDayTable(state, loading, at(8));
+  assert.equal(vm.updated, credit);
+  assert.equal(vm.status.state, "loading");
 });
