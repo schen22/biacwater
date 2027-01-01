@@ -1,0 +1,23 @@
+/* StatusNote (docs/design-system.md §4). The note line keeps its height so nothing jumps. */
+.status-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+  font-size: var(--text-s);
+}
+
+.status-note p {
+  margin: 0;
+  min-block-size: 1.5em;
+  color: var(--muted);
+}
+
+.status-note p[data-state="stale"] { color: var(--stale); }
+.status-note p[data-state="error"] { color: var(--error); }
+
+.status-note a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--target);
+}

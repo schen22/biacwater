@@ -1,0 +1,8 @@
+{%- comment %} DateBar (docs/design-system.md §12): filled by view/date-bar.ts. {% endcomment -%}
+<div class="date-bar" id="date-bar" role="group" aria-label="Date">
+  <button type="button" data-slot="prev" aria-label="Previous day" disabled>‹</button>
+  <p class="date-label num" data-slot="label"></p>
+  <input type="date" data-slot="input" aria-label="Choose date">
+  <button type="button" data-slot="next" aria-label="Next day" disabled>›</button>
+  <button type="button" data-slot="now" hidden>Now</button>
+</div>

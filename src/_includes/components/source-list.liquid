@@ -1,0 +1,11 @@
+{%- comment %} SourceList (docs/design-system.md §12): one item per source. {% endcomment -%}
+<div class="source-list" id="source-list">
+  <ul></ul>
+  <template>
+    <li>
+      <a data-slot="name"></a>
+      <a data-slot="compare">Compare</a>
+      {% include "components/status-note.liquid" %}
+    </li>
+  </template>
+</div>

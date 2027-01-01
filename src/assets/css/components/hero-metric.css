@@ -1,0 +1,61 @@
+/* HeroMetric and its containers (docs/design-system.md §2–§4). */
+.hero-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: var(--space-m) var(--space-s);
+}
+
+.hero-metric p { margin: 0; }
+
+.hero-label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  font-size: var(--text-s);
+  color: var(--muted);
+}
+
+.hero-icon svg {
+  display: block;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transform: rotate(var(--rot, 0deg));
+}
+
+.hero-value {
+  font-size: var(--text-xl);
+  font-weight: var(--weight-strong);
+}
+
+.hero-metric[data-state="loading"] .hero-value { color: var(--muted); }
+
+.hero-unit { font-size: var(--text-m); }
+
+.hero-detail {
+  font-size: var(--text-s);
+  color: var(--muted);
+}
+
+/* The reason is always read out; sighted users get it on hover or focus. */
+.hero-reason {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  font-size: var(--text-s);
+  color: var(--muted);
+}
+
+.hero-reading:focus + .hero-reason,
+.hero-reading:hover + .hero-reason {
+  position: static;
+  inline-size: auto;
+  block-size: auto;
+  clip-path: none;
+}

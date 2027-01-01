@@ -1,0 +1,65 @@
+// Design-system checks 1, 2, 6 and 8 (docs/design-system.md § Checks). Check 1 is the compiler's:
+// fixtures.ts types every component's states.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import * as dataTable from "../../src/app/view/data-table.ts";
+import * as dateBar from "../../src/app/view/date-bar.ts";
+import type { Slots } from "../../src/app/view/dom.ts";
+import * as fixtures from "../../src/app/view/fixtures.ts";
+import * as heroMetric from "../../src/app/view/hero-metric.ts";
+import * as sourceList from "../../src/app/view/source-list.ts";
+import * as statusNote from "../../src/app/view/status-note.ts";
+
+const root = new URL("../../", import.meta.url);
+const files = (dir: string) => readdirSync(new URL(dir, root));
+
+test("design: view files import only view models, sibling views and model ids", () => {
+  const allowed = /^(\.\/[\w-]+|\.\.\/viewmodel\/(types|copy)|\.\.\/model\/(presentation|enums))\.ts$/;
+  const bad: string[] = [];
+  for (const f of files("src/app/view/")) {
+    const source = readFileSync(new URL(`src/app/view/${f}`, root), "utf8");
+    for (const [, path] of source.matchAll(/(?:\bfrom|\bimport\s*\(?)\s*["']([^"']+)["']/g)) {
+      if (!allowed.test(path!)) bad.push(`${f}: ${path}`);
+    }
+  }
+  assert.deepEqual(bad, []);
+});
+
+const each = <T>(set: Record<string, T>, slots: (vm: T) => Slots) =>
+  Object.entries(set).map(([state, vm]) => ({ state, vm, out: slots(vm) }));
+const strings = (out: Slots): string[] =>
+  Object.values(out).flatMap((s) => [s.text, ...Object.values(s.attrs ?? {})]).filter((v) => typeof v === "string");
+
+test("design: every fixture shows its status note, — when missing, and no NaN", () => {
+  const rendered = [
+    ...each(fixtures.statusNote, (vm) => statusNote.slots(vm)).map((r) => ({ ...r, notes: [r.vm.note], dash: false })),
+    ...each(fixtures.heroMetric, heroMetric.slots).map((r) => ({ ...r, notes: [r.vm.status.note], dash: r.state === "missing" })),
+    ...each(fixtures.dataTable, (vm) => dataTable.slots(vm)).map((r) => ({ ...r, notes: [r.vm.status.note], dash: r.state === "missing" })),
+    ...each(fixtures.sourceList, sourceList.slots).map((r) => ({ ...r, notes: r.vm.map((s) => s.status.note), dash: false })),
+    ...each(fixtures.dateBar, (vm) => dateBar.slots(vm)).map((r) => ({ ...r, notes: [], dash: false })),
+  ];
+  for (const { state, out, notes, dash } of rendered) {
+    const all = strings(out);
+    for (const note of notes) if (note) assert.ok(all.includes(note), `${state}: note "${note}"`);
+    if (dash) assert.ok(all.includes("—"), `${state}: no dash`);
+    assert.doesNotMatch(all.join("|"), /NaN|undefined|null/, state);
+  }
+});
+
+/** Rows whose component arrives with the chart lane. */
+const pending = ["time-chart", "hover-card"];
+
+test("design: the §12 table lists exactly the component files", () => {
+  const doc = readFileSync(new URL("docs/design-system.md", root), "utf8");
+  const table = doc.split("## 12. Components")[1]!.split("\n## ")[0]!;
+  const rows = [...table.matchAll(/^\| (\w+) \| `/gm)]
+    .map((m) => m[1]!.replace(/(?<=[a-z])(?=[A-Z])/g, "-").toLowerCase())
+    .filter((name) => !pending.includes(name))
+    .sort();
+  const components = files("src/_includes/components/").map((f) => f.replace(".liquid", "")).sort();
+  assert.ok(rows.length >= 5, "table parsed");
+  assert.deepEqual(components, rows);
+  const views = files("src/app/view/").map((f) => f.replace(".ts", ""));
+  for (const name of rows) assert.ok(views.includes(name), `view/${name}.ts`);
+});

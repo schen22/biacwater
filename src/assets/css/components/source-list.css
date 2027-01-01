@@ -1,0 +1,19 @@
+/* SourceList (docs/design-system.md §12). */
+.source-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.source-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-s);
+}
+
+.source-list li > a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--target);
+}

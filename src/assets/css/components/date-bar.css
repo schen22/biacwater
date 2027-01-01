@@ -1,0 +1,15 @@
+/* DateBar (docs/design-system.md §10, §12). */
+.date-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+  margin-block-end: var(--space-m);
+}
+
+.date-label {
+  margin: 0;
+  min-inline-size: 11rem;
+  text-align: center;
+  font-weight: var(--weight-strong);
+}

@@ -1,0 +1,14 @@
+{%- comment %} HeroMetric (docs/system-design.md §6): cloned per data-ids entry. {% endcomment -%}
+<template id="hero-metric">
+  <div class="hero-metric" data-slot="metric">
+    <p class="hero-label">
+      <span class="hero-icon" data-slot="rotate"><svg aria-hidden="true" viewBox="0 0 24 24"><use data-slot="icon"></use></svg></span>
+      <span data-slot="label"></span>
+    </p>
+    <p class="hero-reading num" data-slot="reading"><span class="hero-value" data-slot="value"></span><span class="hero-unit" data-slot="unit"></span></p>
+    <p class="hero-reason" data-slot="reason" hidden></p>
+    <p class="hero-detail num" data-slot="trend" hidden></p>
+    <p class="hero-detail num" data-slot="detail" hidden></p>
+    {% include "components/status-note.liquid" %}
+  </div>
+</template>
