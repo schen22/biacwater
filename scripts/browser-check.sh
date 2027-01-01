@@ -29,6 +29,9 @@ canvases=$(grep -o '<canvas' "$tmp/dom.html" | wc -l | tr -d ' ')
 # Each chart's slider is lined up with its plot area (offset = the y axis width, set by the script).
 aligned=$(grep -oE '<input class="cursor-range"[^>]*style="[^"]*margin-inline-start: [1-9][0-9]*px' "$tmp/dom.html" | wc -l | tr -d ' ')
 [ "$aligned" -ge 4 ] || bad="$bad sliders-aligned=$aligned"
+# Each chart card links its data source.
+links=$(grep -o 'data-slot="name" href="https' "$tmp/dom.html" | wc -l | tr -d ' ')
+[ "$links" -ge 4 ] || bad="$bad source-links=$links"
 errors=$(grep -E 'CONSOLE.*(Uncaught|Error)' "$tmp/chrome.log" | head -2)
 [ -z "$errors" ] || bad="$bad console-error"
 if [ -z "$bad" ]; then echo "browser: ok ($metrics hero metrics, $canvases charts, $aligned sliders aligned)"; exit 0; fi

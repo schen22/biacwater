@@ -1,5 +1,6 @@
 // Composition root: wires providers, service, store and views (docs/system-design.md §1).
 import { Sources } from "./model/enums.ts";
+import { chartSource } from "./model/presentation.ts";
 import { asInstant, MINUTE, parseDayKey } from "./model/time.ts";
 import { createCache } from "./service/cache.ts";
 import { openMeteoProvider } from "./service/providers/open-meteo.ts";
@@ -44,7 +45,6 @@ function start(root: Element): void {
   const bar = find("#date-bar");
   const table = find("#tide-table");
   const day = find("#day-summary");
-  const list = find("#source-list");
   const template = find<HTMLTemplateElement>("#hero-metric");
   const hero = heroMetric.mount(find(".hero-list"), template);
   const summaryTime = find(".summary-time");
@@ -102,7 +102,7 @@ function start(root: Element): void {
     daySummary.fill(day, selectDaySummary(state, set, t), Sources.openMeteo);
     hero.render(selectHeroMetrics(state, set, t, hero.ids));
     dataTable.fill(table, selectTideTable(state, set, t), Sources.noaa);
-    sourceList.fill(list, selectSources(set, t));
+    const sources = selectSources(set, t);
     // The slider speaks every summary metric; the card shows only the chart in use.
     const summary = selectCursor(state, set, hero.ids, t);
     for (const { input } of sliders) input.render(summary);
@@ -110,6 +110,7 @@ function start(root: Element): void {
     fillSlots(summaryTime, { time: { text: words.conditionsAt(summary.label) } });
     for (const { id, view, card } of charts) {
       view.render(selectChart(id, state, set, t));
+      sourceList.fill(view.sources, sources.filter((s) => s.id === chartSource(id)));
       view.setCursor(summary.t);
       const x = hoverOn === undefined ? undefined : view.xOf(summary.t);
       if (x === undefined) {

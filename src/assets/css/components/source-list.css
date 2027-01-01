@@ -12,6 +12,9 @@
   column-gap: var(--space-s);
 }
 
+/* The chart's own status note already says how fresh its data is. */
+.time-chart .source-list .status-note { display: none; }
+
 .source-list li > a {
   display: inline-flex;
   align-items: center;

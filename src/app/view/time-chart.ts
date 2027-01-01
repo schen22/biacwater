@@ -150,6 +150,7 @@ type Instant = ChartVM["timeRange"]["start"];
 export function mount(el: HTMLElement, onPick: (t: Instant) => void) {
   const plot = el.querySelector<HTMLElement>(".time-chart-plot")!;
   const range = el.querySelector<HTMLInputElement>(".cursor-range");
+  const sources = el.querySelector<HTMLElement>(".source-list")!;
   const line = document.createElement("div");
   line.className = "cursor-line";
   let vm: ChartVM | undefined;
@@ -230,6 +231,7 @@ export function mount(el: HTMLElement, onPick: (t: Instant) => void) {
   return {
     plot,
     range,
+    sources,
     render(next: ChartVM): void {
       if (next === vm) return;
       vm = next;

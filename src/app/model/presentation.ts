@@ -1,5 +1,6 @@
 // What appears on screen, keyed by forecast type (docs/system-design.md §5.4). All ids type-checked.
 import type { ColorToken, IconId } from "./enums.ts";
+import { ForecastTypes } from "./forecast-types.ts";
 import type { ForecastTypeId, NumberTypeId } from "./forecast-types.ts";
 
 export interface HeroMetricDef {
@@ -47,4 +48,7 @@ export const Charts = {
   temperature:   { series: [{ type: "temperature", style: "line", color: "temp" }], night: true, yRange: [30, 100], fit: { pad: 2, step: 5, minSpan: 10 } },
   precipitation: { series: [{ type: "precipitationAmount", style: "bars", color: "precip" }], yRange: [0, 0.5], fit: { pad: 0.01, step: 0.05, minSpan: 0.1, floor: 0 } },
 } as const satisfies Record<string, ChartDef>;
+
+/** The source a chart's data comes from (its first series'), for the source link under it. */
+export const chartSource = (id: ChartId) => ForecastTypes[Charts[id].series[0].type].source;
 export type ChartId = keyof typeof Charts;
