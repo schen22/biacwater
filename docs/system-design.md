@@ -541,6 +541,10 @@ interface ChartVM {                                          // handed to uPlot 
 interface SelectionVM { startDay: DayKey; days: number; label: string; isToday: boolean; min: DayKey; max: DayKey; prev?: DayKey; next?: DayKey; }
 interface TableVM     { columns: string[]; rows: string[][]; status: Status }   // daily tides
 interface SourceVM    { id: SourceId; name: string; url: string; compareUrl?: string; status: Status }
+interface DayTableVM   { title: string; columns: string[]; rows: DayTableRowVM[]; updated: string; status: Status }
+// selectDayTable: rows start 4a, 7a, 10a, 1p, 4p, 7p wall-clock; windows [start, start+3h), the last to 9p.
+// Values at the row start; gust = max in the window; rain total + max chance only when it rains;
+// a high/low inside the window adds its time. updated = fetch time, + the cache's fresh period, sources.
 interface DaySummaryVM { items: { label: string; value: string }[]; status: Status }   // "Rain" · "0.24\u2009in"
 // ChartVM also carries summary?: string — "High 55°F · Low 46°F", "Total 0.24 in · chance up to 60%", "2–9 kt · gusts to 19 kt".
 // Both come from selectDayStats(set, timeRange) → { rainTotal, rainChanceMax, tempHigh, tempLow, sky (most severe),
@@ -613,7 +617,7 @@ export type ChartId = keyof typeof Charts;
 - Liquid components render the static skeleton with slots: `hero-metric.liquid`, `time-chart.liquid`,
   `hover-card.liquid`, `date-bar.liquid`, `data-table.liquid`, `source-list.liquid`, `status-note.liquid`.
   Rules, states and the component list: [design system](design-system.md).
-- Containers (summary card, phone strip, hover card) list hero-metric slots with
+- Containers (the hover cards) list hero-metric slots with
   `data-ids="tide,wind,windGust"`; which metrics and in what order is markup, not code. Unknown ids
   fail a test.
 - **Charts: uPlot** (23 KB gzipped, checked; Chart.js was 64 KB). `timeChart.mount(el).render(vm)` turns a

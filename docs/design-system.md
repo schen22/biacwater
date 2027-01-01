@@ -63,8 +63,9 @@ tokens file wins and this page gets corrected.
 ## 7. Cursor and hover card
 
 - One time for the whole page; all charts share the cursor.
-- Hover card: the time, then only the value of the chart in use (no trend or next tide: the summary
-  card shows those), on a see-through `--surface-glass` so the chart stays visible while dragging.
+- Hover cards: one per chart, open at now on load and moving with the cursor; each shows the time and
+  that chart's values only (no trend or next tide), on a see-through `--surface-glass` so the chart
+  stays visible. Escape, a click outside the charts or a date change closes them; scrubbing reopens.
 - The card flips to the left of the cursor near the right edge.
 - Keys: ←/→ 1 minute, PageUp/PageDown 1 hour, Home/End the edges of `timeRange`.
 
@@ -107,12 +108,13 @@ The test reads `tokens.css`, computes each pair in light and dark, and fails bel
 
 | Component | Input | Generic? | States |
 |---|---|---|---|
-| HeroMetric | `HeroMetricVM` | yes: summary card, phone strip and hover card are lists of it | all of §4 |
+| HeroMetric | `HeroMetricVM` | yes: the hover cards are lists of it | all of §4 |
 | TimeChart | `ChartVM` | yes: series styles, marks, night, cursor | all of §4 |
 | HoverCard | `CursorVM` | yes | rows carry their own states |
 | DateBar | `SelectionVM` | specific | prev/next disabled at the ends |
 | DataTable | `TableVM` | yes: daily tides | all of §4 |
 | SourceList | `SourceVM[]` | specific: under each chart, its data source + Compare | per source |
+| DayTable | `DayTableVM` | specific: the selected day every 3 hours (4a–9p): Time · Tide · Wind · Temp · Weather, current row marked, update line; scrolls sideways past its width with Time pinned | all of §4 |
 | DaySummary | `DaySummaryVM` | specific: the selected day's rain total, high/low, most severe sky, wind range, max gust, daytime humidity range | all of §4 |
 | StatusNote | `Status` | yes, used inside the others | stale, error |
 | Header, ThemeToggle | — | from web-kit | — |
