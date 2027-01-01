@@ -5,7 +5,8 @@
   z-index: 1;
   inline-size: 12rem;
   padding: var(--space-xs);
-  background: var(--surface);
+  /* See-through so the chart stays visible while dragging. */
+  background: var(--surface-glass);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
@@ -47,3 +48,6 @@
   background: transparent;
   accent-color: var(--accent);
 }
+
+/* The card previews the value only; trend and next tide stay in the summary card. */
+.hover-card [data-slot="trend"], .hover-card [data-slot="detail"] { display: none; }

@@ -4,6 +4,7 @@
   color-scheme: light dark;
   --bg: #f6f8fa;
   --surface: #ffffff;
+  --surface-glass: #ffffffcc;
   --ink: #14212b;
   --muted: #485864;
   --accent: #0b5cad;
@@ -42,6 +43,7 @@
   :root:not([data-theme="light"]) {
     --bg: #0f1a22;
     --surface: #16242e;
+    --surface-glass: #16242ecc;
     --ink: #e6edf2;
     --muted: #a9b8c2;
     --accent: #7db7ff;
@@ -63,6 +65,7 @@
   color-scheme: dark;
   --bg: #0f1a22;
   --surface: #16242e;
+  --surface-glass: #16242ecc;
   --ink: #e6edf2;
   --muted: #a9b8c2;
   --accent: #7db7ff;
