@@ -52,8 +52,9 @@ tokens file wins and this page gets corrected.
 
 - Title with unit ("Tide · ft", "Wind · kt").
 - x axis: the selected `timeRange`, ticks every 3 wall-clock hours.
-- y range fixed per chart, not per day (tide includes 0), so days compare at a glance; widened
-  only when the data goes past it (a 35 kt gust is never cut off).
+- y range: tide and wind fixed per chart (tide includes 0), widened only when the data goes past it,
+  so days compare at a glance. Temperature and rain fit the day instead (their variance is small):
+  padded, on round steps, at least 10 °F / 0.1 in tall; rain starts at 0.
 - High/low marks are dots only; the tides table under the chart gives their times and heights.
 - Night shaded from `daylight`; "now" is a thin solid line, the cursor a dashed line.
 - Missing data is a gap, never a line drawn across it.
