@@ -243,11 +243,11 @@ const dayReadings: ForecastSet["forecasts"] = {
 };
 const daySet: ForecastSet = { forecasts: dayReadings, status: set.status };
 
-test("day stats: rain total, high/low, feels like, most severe sky, wind range, max gust, daytime humidity range", () => {
+test("day stats: rain total, high/low, sunrise/sunset, feels like, most severe sky, wind range, max gust, daytime humidity range", () => {
   const range = dayRange(today, 1);
   const stats = selectDayStats(daySet, range);
   assert.deepEqual({ ...stats, rainTotal: Number(stats.rainTotal!.toFixed(2)) }, {
-    rainTotal: 0.24, rainChanceMax: 60, tempHigh: 55, tempLow: 46, feelsHigh: 54, feelsLow: 42, sky: "rain",
+    rainTotal: 0.24, rainChanceMax: 60, tempHigh: 55, tempLow: 46, sunrise: at(7, 23), sunset: at(17), feelsHigh: 54, feelsLow: 42, sky: "rain",
     windMin: 2, windMax: 9, gustMax: 19, humidityMin: 55, humidityMax: 80,
   });
   assert.equal(selectDayStats(daySet, dayRange(today, 1)), stats, "memoised on the set and the range");
@@ -259,6 +259,7 @@ test("day stats: rain total, high/low, feels like, most severe sky, wind range, 
       { label: "Rain", value: "0.24\u2009in" },
       { label: "High / low", value: "55°F / 46°F" },
       { label: "Feels like", value: "54°F / 42°F" },
+      { label: "Sunrise / sunset", value: "7:23 AM / 5:00 PM" },
       { label: "Sky", value: "Rain" },
       { label: "Wind", value: "2–9\u2009kt" },
       { label: "Gusts", value: "to 19\u2009kt" },
@@ -278,11 +279,11 @@ test("day stats: null for missing data; the hour ending at the range start is ex
     },
   };
   assert.deepEqual(selectDayStats(edge, range), {
-    rainTotal: null, rainChanceMax: null, tempHigh: null, tempLow: null, feelsHigh: null, feelsLow: null, sky: "unknown",
+    rainTotal: null, rainChanceMax: null, tempHigh: null, tempLow: null, sunrise: null, sunset: null, feelsHigh: null, feelsLow: null, sky: "unknown",
     windMin: null, windMax: null, gustMax: null, humidityMin: null, humidityMax: null,
   });
   const empty = selectDaySummary(state, { ...set, forecasts: {} }, at(15, 15));
-  assert.deepEqual(empty.items.map((i) => i.value), Array(7).fill("—"));
+  assert.deepEqual(empty.items.map((i) => i.value), Array(8).fill("—"));
   assert.deepEqual(empty.status, { state: "fresh", note: "No forecast for this date" });
 });
 

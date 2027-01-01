@@ -207,7 +207,13 @@ function statsIn(set: ForecastSet, start: Instant, end: Instant): DayStats {
     numbersIn(set, "humidity", range).filter((f) => !nights.some((night) => f.time >= night.start && f.time < night.end)),
   );
 
+  const daylight = forecastsIn(set, "daylight", range) as readonly CategoryForecast[];
+  const sunrise = daylight.find((f) => f.value === "day")?.time ?? null;
+  const sunset = daylight.find((f) => f.value === "night" && (sunrise === null || f.time > sunrise))?.time ?? null;
+
   return {
+    sunrise,
+    sunset,
     rainTotal: rain.length ? rain.reduce((sum, amount) => sum + amount, 0) : null,
     rainChanceMax: most(values("precipitationChance", hours)),
     tempHigh: most(temperature),
@@ -237,6 +243,8 @@ const daySummary = lastCall((set: ForecastSet, start: Instant, end: Instant, now
       { label: dayLabels.rain, value: withUnit("precipitationAmount", s.rainTotal) },
       { label: dayLabels.highLow, value: highLow },
       { label: dayLabels.feelsLike, value: feelsLike },
+      { label: dayLabels.sun, value: s.sunrise === null && s.sunset === null ? NO_VALUE
+        : `${s.sunrise === null ? NO_VALUE : formatTime(s.sunrise, "clock")} / ${s.sunset === null ? NO_VALUE : formatTime(s.sunset, "clock")}` },
       { label: dayLabels.sky, value: s.sky === null ? NO_VALUE : skyWords[s.sky] },
       { label: dayLabels.wind, value: formatRange("wind", s.windMin, s.windMax) },
       { label: dayLabels.gusts, value: s.gustMax === null ? NO_VALUE : upTo(withUnit("windGust", s.gustMax)) },

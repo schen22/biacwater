@@ -44,6 +44,9 @@ export interface DayStats {
   readonly rainChanceMax: number | null;
   readonly tempHigh: number | null;
   readonly tempLow: number | null;
+  /** First sunrise in the range and the sunset after it. */
+  readonly sunrise: Instant | null;
+  readonly sunset: Instant | null;
   /** "Feels like" (apparent temperature) high and low. */
   readonly feelsHigh: number | null;
   readonly feelsLow: number | null;
