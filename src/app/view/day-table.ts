@@ -1,5 +1,5 @@
 // DayTable: one day in 3-hour rows, filled into a fixed skeleton (docs/design-system.md §12).
-import { Trend } from "../model/enums.ts";
+import { Icons, Trend } from "../model/enums.ts";
 import { NO_VALUE } from "../viewmodel/copy.ts";
 import type { DayTableVM } from "../viewmodel/types.ts";
 import { fillSlots, type Slot, type Slots } from "./dom.ts";
@@ -33,7 +33,8 @@ export function slots(vm: DayTableVM, source?: SourceLink): Slots {
     out[`${r}from`] = { text: row.windFrom };
     out[`${r}gust`] = { text: row.gust };
     out[`${r}temp`] = { text: row.temp };
-    out[`${r}icon`] = { hidden: row.sky === NO_VALUE };
+    out[`${r}icon`] = { hidden: row.skyIcon === null };
+    out[`${r}use`] = { attrs: { href: row.skyIcon === null ? null : `#${Icons[row.skyIcon]}` } };
     out[`${r}sky`] = { text: row.sky };
     out[`${r}rain`] = line(row.rain);
   });

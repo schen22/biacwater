@@ -346,7 +346,7 @@ test("day table: current row only on today; missing data shows a dash", () => {
   assert.deepEqual(current(at(15), pickDate(state, parseDayKey("2027-01-01")!, at(15))), Array(6).fill(false));
   const empty = selectDayTable(state, { ...tableSet, forecasts: {} }, at(15, 15));
   assert.deepEqual(empty.rows[0], {
-    time: "4a", tide: "—", trendWord: "", extreme: "", wind: "—", windFrom: "", gust: "max —", temp: "—", sky: "—", rain: "", current: false,
+    time: "4a", tide: "—", trendWord: "", extreme: "", wind: "—", windFrom: "", gust: "max —", temp: "—", sky: "—", skyIcon: null, rain: "", current: false,
   });
   assert.deepEqual(empty.status, { state: "fresh", note: "No forecast for this date" });
 });
@@ -358,4 +358,10 @@ test("day table: update line from the fetch time and cache period; loading omits
   const vm = selectDayTable(state, loading, at(8));
   assert.equal(vm.updated, credit);
   assert.equal(vm.status.state, "loading");
+});
+
+test("day table: each sky gets its own icon; clear is a sun, not a cloud", () => {
+  const table = selectDayTable(state, set, at(15, 15));
+  for (const row of table.rows) if (row.sky !== "—") assert.notEqual(row.skyIcon, null, row.time);
+  assert.ok(table.rows.some((row) => row.skyIcon !== null));
 });

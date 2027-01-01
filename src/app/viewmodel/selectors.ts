@@ -1,6 +1,6 @@
 // Pure derivations from state and data (docs/system-design.md §5.3).
 import { Daylight, LoadState, Sky, Sources } from "../model/enums.ts";
-import type { SourceId } from "../model/enums.ts";
+import type { IconId, SourceId } from "../model/enums.ts";
 import { ForecastTypes, isNumberType } from "../model/forecast-types.ts";
 import { categoryAt, forecastsIn, MAX_GAP, nextOf, trendAt, valueAt } from "../model/lookup.ts";
 import { Charts, HeroMetrics, heroMetricIds } from "../model/presentation.ts";
@@ -238,6 +238,12 @@ export function selectDaySummary(state: AppState, set: ForecastSet, now: Instant
   return daySummary(set, start, end, toMinute(now));
 }
 
+/** One icon per sky condition, so Clear never shows a cloud. */
+const SkyIcons = {
+  clear: "sun", partlyCloudy: "sun", cloudy: "cloud", fog: "cloud",
+  drizzle: "rain", rain: "rain", showers: "rain", snow: "rain", thunder: "rain",
+} as const satisfies Record<Exclude<Sky, "unknown">, IconId>;
+
 /** The line under a chart; none for tide, or when the day has no data for it. */
 function chartSummary(id: ChartId, s: DayStats): string | undefined {
   switch (id) {
@@ -420,6 +426,7 @@ function dayRow(set: ForecastSet, window: TimeRange, nowMinute: Instant): DayTab
     gust: maxGust(formatNumber("windGust", stats.gustMax)),
     temp: withUnit("temperature", valueAt(set, "temperature", start)),
     sky: sky === null ? NO_VALUE : skyWords[sky],
+    skyIcon: sky === null || sky === "unknown" ? null : SkyIcons[sky],
     rain: wet ? `${withUnit("precipitationAmount", stats.rainTotal)}${chance}` : "",
     current: nowMinute >= start && nowMinute < end,
   };

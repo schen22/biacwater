@@ -78,6 +78,8 @@ export interface DayTableRowVM {
   readonly gust: string;
   readonly temp: string;
   readonly sky: string;
+  /** The icon for `sky`; null with no reading. */
+  readonly skyIcon: IconId | null;
   /** "0.05 in · 63%"; "" when no rain falls in the window. */
   readonly rain: string;
   /** Now is inside the window. */

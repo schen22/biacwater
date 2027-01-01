@@ -1,6 +1,6 @@
 {%- comment %} DayTable (docs/design-system.md §12): the selected day in 3-hour rows, filled by view/day-table.ts. {% endcomment -%}
 <section class="card card-wide day-table" id="day-table" aria-labelledby="day-table-title" data-slot="dayTable">
-  <h2 id="day-table-title" data-slot="title">Every 3 hours</h2>
+  <h2 id="day-table-title" data-slot="title">Conditions Every 3 hours</h2>
   <div class="day-table-frame">
     <div class="day-table-scroll" role="region" aria-labelledby="day-table-title" tabindex="0">
       <table>
@@ -34,7 +34,7 @@
             <td><p class="day-table-main"><span class="day-table-value num" data-slot="r{{ i }}temp">—</span></p></td>
             <td>
               <p class="day-table-main day-table-sky">
-                <svg class="day-table-icon" data-slot="r{{ i }}icon" aria-hidden="true" viewBox="0 0 24 24" hidden><use href="#i-cloud"/></svg>
+                <svg class="day-table-icon" data-slot="r{{ i }}icon" aria-hidden="true" viewBox="0 0 24 24" hidden><use data-slot="r{{ i }}use" href="#i-cloud"/></svg>
                 <span class="day-table-value" data-slot="r{{ i }}sky">—</span>
               </p>
               <p class="day-table-sub num" data-slot="r{{ i }}rain" hidden></p>
