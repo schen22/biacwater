@@ -86,3 +86,5 @@ None.
   only checks the version). ~150 B more per day gzipped.
 - 2026-12-31 · Precipitation amount is its own hero metric. One wind colour (knot bands Later).
   `HeroMetricVM` drops `forecast`: views get formatted text only.
+- 2026-12-31 · No Cloudflare deploy until Sarah confirms the milestone (one skeleton deploy went out
+  before this rule). Pushing reviewed commits to GitHub continues: with no Git integration it deploys nothing.
