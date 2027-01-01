@@ -1,8 +1,20 @@
 /* HeroMetric and its containers (docs/design-system.md §2–§4). */
+/* Phones: three across, a metric with a detail line (tide) two across so the line fits. */
 .hero-list {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
-  gap: var(--space-m) var(--space-s);
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-s) var(--space-xs);
+}
+
+.hero-list > .hero-metric:has(.hero-detail:not([hidden])) { grid-column: span 2; }
+
+@media (min-width: 45rem) {
+  .hero-list {
+    grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+    gap: var(--space-m) var(--space-s);
+  }
+
+  .hero-list > .hero-metric:has(.hero-detail:not([hidden])) { grid-column: auto; }
 }
 
 .hero-metric p { margin: 0; }
@@ -28,13 +40,18 @@
 }
 
 .hero-value {
-  font-size: var(--text-xl);
+  font-size: var(--text-l);
   font-weight: var(--weight-strong);
 }
 
 .hero-metric[data-state="loading"] .hero-value { color: var(--muted); }
 
-.hero-unit { font-size: var(--text-m); }
+.hero-unit { font-size: var(--text-s); }
+
+@media (min-width: 45rem) {
+  .hero-value { font-size: var(--text-xl); }
+  .hero-unit { font-size: var(--text-m); }
+}
 
 .hero-detail {
   font-size: var(--text-s);
