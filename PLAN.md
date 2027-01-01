@@ -26,6 +26,9 @@ What to build: [PRD](prd.md). How: [system design](docs/system-design.md).
   a tab becomes visible again; wind chart text alternative; a test that every `data-ids` list in the
   markup parses; browser check needs live Open-Meteo for the charts (fails offline — stub it or
   report network separately); source lookup duplicated in time-chart.ts and hero-metric.ts.
+- Dev server: a batch changing `src/app` and a template rebuilt app.js but not index.html, so the
+  page hung on "Loading…" (script threw on a missing element). Make watch mode re-render templates on
+  `src/app` changes, and show an error instead of hanging when markup and script disagree.
 - Sarah's visual sign-off on M4: mark labels on phones, arrows vs tall gusts, slider vs chart x axes,
   hover-card size, night shading and colours in both themes.
 - Footer credits: each data source by name with a link (NOAA Tides & Currents, Open-Meteo —

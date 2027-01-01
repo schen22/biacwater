@@ -21,6 +21,9 @@ npm run serve:live        # real data → http://localhost:8080
 Weather always comes live from Open-Meteo, in the browser. Both commands rebuild on save
 and reload the page. Stop with Ctrl-C.
 
+**Page stuck on "Loading…" or looks out of date after a pull?** Restart the server (Ctrl-C, run it
+again): watch mode can rebuild the script without re-rendering the page when both change at once.
+
 **Any earlier version:** `git switch --detach <commit>`, then `npm install && npm run serve:live`.
 Come back with `git switch main`. Commits: `git log --oneline`.
 
