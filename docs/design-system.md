@@ -54,8 +54,7 @@ tokens file wins and this page gets corrected.
 - x axis: the selected `timeRange`, ticks every 3 wall-clock hours.
 - y range fixed per chart, not per day (tide includes 0), so days compare at a glance; widened
   only when the data goes past it (a 35 kt gust is never cut off).
-- High/low marks labelled "High · 5:46 PM · 6.2 ft" (units per §2); if two labels collide, the later one moves below
-  its point.
+- High/low marks are dots only; the tides table under the chart gives their times and heights.
 - Night shaded from `daylight`; "now" is a thin solid line, the cursor a dashed line.
 - Missing data is a gap, never a line drawn across it.
 - Styles: `area` (tide), `bars` (wind, precipitation), `line` (gusts, temperature).
@@ -63,7 +62,8 @@ tokens file wins and this page gets corrected.
 ## 7. Cursor and hover card
 
 - One time for the whole page; all charts share the cursor.
-- Hover card: the full time first, then the rows a container's `data-ids` lists, in that order.
+- Hover card: the time, then only the value of the chart in use (no trend or next tide: the summary
+  card shows those), on a see-through `--surface-glass` so the chart stays visible while dragging.
 - The card flips to the left of the cursor near the right edge.
 - Keys: ←/→ 1 minute, PageUp/PageDown 1 hour, Home/End the edges of `timeRange`.
 
