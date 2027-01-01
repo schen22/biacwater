@@ -15,7 +15,7 @@ main {
 }
 
 h1 { font-size: var(--text-l); font-weight: var(--weight-strong); margin: 0 0 var(--space-s); }
-h2 { font-size: var(--text-m); font-weight: var(--weight-strong); margin: 0; }
+h2 { font-size: var(--text-l); font-weight: var(--weight-strong); margin: 0; }
 
 a { color: var(--accent); }
 
