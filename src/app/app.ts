@@ -23,7 +23,7 @@ import { createStore } from "./viewmodel/store.ts";
 const now = () => asInstant(Date.now());
 
 /** What each slider speaks (aria-valuetext). One constant array: the selectors cache by identity. */
-const SLIDER_IDS = ["tide", "wind", "windGust", "temperature", "sky", "precipitationChance", "precipitationAmount"] as const;
+const SLIDER_IDS = ["tide", "wind", "windGust", "temperature", "humidity", "sky", "precipitationChance", "precipitationAmount"] as const;
 
 /** localStorage, or memory where even reading the property throws (blocked storage). */
 function storage(): Pick<Storage, "getItem" | "setItem"> {
@@ -104,6 +104,9 @@ function start(root: Element): void {
     dayTable.fill(threeHours, selectDayTable(state, set, t), Sources.openMeteo);
     dataTable.fill(table, selectTideTable(state, set, t), Sources.noaa);
     const sources = selectSources(set, t);
+    // Every card links the sources of its data (PRD success 4).
+    sourceList.fill(find("#day-summary .source-list"), sources.filter((s) => s.id === "openMeteo"));
+    sourceList.fill(find("#day-table .source-list"), sources);
     // The slider speaks every metric; the card shows only the chart in use.
     const summary = selectCursor(state, set, SLIDER_IDS, t);
     for (const { input } of sliders) input.render(summary);

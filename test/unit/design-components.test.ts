@@ -72,3 +72,11 @@ test("design: the §12 table lists exactly the component files", () => {
   const views = files("src/app/view/").map((f) => f.replace(".ts", ""));
   for (const name of [...rows, ...PENDING_DOCS]) assert.ok(views.includes(name), `view/${name}.ts`);
 });
+
+test("design: the day summary markup has a slot for every label", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { dayLabels } = await import("../../src/app/viewmodel/copy.ts");
+  const liquid = readFileSync(new URL("../../src/_includes/components/day-summary.liquid", import.meta.url), "utf8");
+  const last = Number(/\(0\.\.(\d+)\)/.exec(liquid)?.[1]);
+  assert.equal(last + 1, Object.keys(dayLabels).length);
+});

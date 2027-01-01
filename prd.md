@@ -67,7 +67,7 @@ Multi-day views (3d / 7d / 14d) · custom start and end times · go/no-go verdic
 
 | Target | Budget |
 |---|---|
-| Hero numbers visible, phone on 4G, first visit (p75) | ≤ 1.5 s |
+| Table and charts visible, phone on 4G, first visit (p75) | ≤ 1.5 s |
 | All graphs drawn | ≤ 2.5 s |
 | Date change | ≤ 100 ms (all data already loaded) |
 | Cursor drag | 60 fps, no network |

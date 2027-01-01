@@ -2,7 +2,7 @@
 <section class="card card-wide day-summary" id="day-summary" aria-labelledby="day-summary-title" data-slot="day">
   <h2 id="day-summary-title">Daily summary forecast</h2>
   <dl>
-    {%- for i in (0..5) %}
+    {%- for i in (0..6) %}
     <div>
       <dt data-slot="label{{ i }}"></dt>
       <dd class="num" data-slot="value{{ i }}">—</dd>
@@ -10,4 +10,5 @@
     {%- endfor %}
   </dl>
   {% include "components/status-note.liquid" %}
+  {% include "components/source-list.liquid" %}
 </section>
