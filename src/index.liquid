@@ -21,6 +21,14 @@ layout: base.liquid
       {% assign chart = "wind" %}{% assign heading = "Wind" %}
       {% include "components/time-chart.liquid" %}
     </section>
+    <section class="card">
+      {% assign chart = "temperature" %}{% assign heading = "Temperature" %}
+      {% include "components/time-chart.liquid" %}
+    </section>
+    <section class="card">
+      {% assign chart = "precipitation" %}{% assign heading = "Rain" %}
+      {% include "components/time-chart.liquid" %}
+    </section>
   </div>
   <footer class="page-footer">
     {% include "components/source-list.liquid" %}

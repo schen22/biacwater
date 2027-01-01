@@ -47,7 +47,7 @@ function start(root: Element): void {
   const hero = heroMetric.mount(find(".hero-list"), template);
   const summaryTime = find(".summary-time");
   const card = hoverCard.mount(find(".hover-card"), template);
-  const charts = (["tide", "wind"] as const).map((id) => ({
+  const charts = (["tide", "wind", "temperature", "precipitation"] as const).map((id) => ({
     id,
     view: timeChart.mount(find(`[data-chart="${id}"]`), (t) => {
       hoverOn = id;
@@ -66,7 +66,7 @@ function start(root: Element): void {
     },
   });
   /** The chart the hover card is over; undefined while it is closed. */
-  let hoverOn: "tide" | "wind" | undefined;
+  let hoverOn: (typeof charts)[number]["id"] | undefined;
   let frame: number | undefined;
   find("[data-datum]").textContent = words.datum;
 

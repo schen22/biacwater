@@ -25,7 +25,7 @@ metrics=$(grep -o 'class="hero-metric' "$tmp/dom.html" | wc -l | tr -d ' ')
 [ "$metrics" -ge 6 ] || bad="$bad hero-metrics=$metrics"
 grep -qE '>[^<]*(undefined|NaN)[^<]*<' "$tmp/dom.html" && bad="$bad undefined-or-NaN"
 canvases=$(grep -o '<canvas' "$tmp/dom.html" | wc -l | tr -d ' ')
-[ "$canvases" -ge 2 ] || bad="$bad charts=$canvases"
+[ "$canvases" -ge 4 ] || bad="$bad charts=$canvases"
 errors=$(grep -E 'CONSOLE.*(Uncaught|Error)' "$tmp/chrome.log" | head -2)
 [ -z "$errors" ] || bad="$bad console-error"
 if [ -z "$bad" ]; then echo "browser: ok ($metrics hero metrics, $canvases charts)"; exit 0; fi
