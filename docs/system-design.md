@@ -504,7 +504,8 @@ Every data view model carries the same `Status`, so loading / stale / error look
 interface Status { state: LoadState; note?: string }        // note: "as of 7:42 AM", "Couldn't load forecast"
 
 interface HeroMetricVM {
-  text: { label: string; value: string; unit: string; detail?: string };   // "Tide" · "2.9" · "ft" · "Next high 7:04 PM · 5.8 ft"
+  text: { label: string; value: string; unit: string; detail?: string;     // "Tide" · "2.9" · "\u2009ft" · "Next high 7:04 PM · 5.8 ft"
+          reason?: string; trend?: string };                                // reason: why "—" (data arrived); trend: "Rising"
   trend?: Trend;
   icon: IconId;
   rotateDeg?: number;                                        // windDirection only: arrow points downwind
@@ -526,6 +527,7 @@ interface ChartVM {                                          // handed to uPlot 
   marks: { t: Instant; value: number; label: string }[];     // "High · 5:46 PM · 6.2 ft"
   arrows?: { t: Instant; rotateDeg: number }[];              // wind direction, every 3 h
   night: { start: Instant; end: Instant }[];                 // from daylight
+  ticks: { t: Instant; label: string }[];                    // every 3 wall-clock hours: "12a" … "9p"
   yRange: [number, number];                                  // fixed per chart (tide includes 0), widened only past it
   now?: Instant;                                             // the "now" line, when now is inside timeRange
   status: Status;
@@ -542,10 +544,10 @@ category type, `text.value` is its `copy.ts` wording ("Fog", "Day") and `unit` i
 
 ```json
 [
-  { "text": { "label": "Tide", "value": "2.9", "unit": "ft", "detail": "Next high 7:04 PM · 5.8 ft" },
+  { "text": { "label": "Tide", "value": "2.9", "unit": "\u2009ft", "detail": "Next high 7:04 PM · 5.8 ft", "trend": "Rising" },
     "trend": "rising", "icon": "wave", "status": { "state": "fresh" },
     "sourceUrl": "https://tidesandcurrents.noaa.gov/stationhome.html?id=9414523" },
-  { "text": { "label": "Wind", "value": "5", "unit": "kt" }, "icon": "wind", "status": { "state": "fresh" },
+  { "text": { "label": "Wind", "value": "5", "unit": "\u2009kt" }, "icon": "wind", "status": { "state": "fresh" },
     "sourceUrl": "https://open-meteo.com/" },
   "… Gusts (7 kt) and Direction (\"E\", rotateDeg 268: from 88°, arrow downwind) follow the same shape …",
   { "text": { "label": "Daylight", "value": "Day", "unit": "", "detail": "Sunrise 7:23 AM · Sunset 5:00 PM" },
@@ -559,11 +561,11 @@ category type, `text.value` is its `copy.ts` wording ("Fog", "Day") and `unit` i
 selectTimeRange(state): TimeRange
 selectAvailable(now): TimeRange
 selectSelection(state, now): SelectionVM
-selectHeroMetrics(state, set, ids?: readonly HeroMetricId[]): HeroMetricVM[]   // ids = a container's subset
+selectHeroMetrics(state, set, now, ids?: readonly HeroMetricId[]): HeroMetricVM[]   // ids = a container's constant subset; now: stale-note dates
 selectCursor(state, set, rowIds: readonly HeroMetricId[], now): CursorVM   // now: isNow, and the date in the label when not today
 selectChart(id: ChartId, state, set, now): ChartVM           // depends on timeRange + set (+ now, once a minute), NOT cursor
-selectTideTable(state, set): TableVM
-selectSources(set): SourceVM[]
+selectTideTable(state, set, now): TableVM
+selectSources(set, now): SourceVM[]
 ```
 
 A drag step recomputes only `selectCursor` / `selectHeroMetrics` (binary searches), batched per
