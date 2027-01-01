@@ -97,3 +97,8 @@ None.
   selected day; "No forecast for this date" (empty day) / "…for this time" (one value).
 - 2026-12-31 · Gate 2 = two reviewers per batch: design (design system + PRD UI) and engineering
   (system design + PRD function + code quality). Findings fixed forward.
+- 2026-12-31 · View layer first draft approved: date bar → summary hero card (tide+trend+next, wind,
+  gusts, direction, temperature, sky) → tide card (chart + table) → wind card → temperature, rain (P1)
+  → footer (credits, "Built with Claude", MLLW). One cursor across charts; grid when wide.
+- 2026-12-31 · Overnight token cap: M4 only, 2 helpers + 2 reviewers, hard stop ~6 AM; Sarah uses
+  Claude from 9 AM.
