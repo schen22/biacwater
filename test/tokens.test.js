@@ -36,7 +36,10 @@ for (const [name, theme] of [["light", light], ["dark", dark]]) {
   });
 }
 
-test("tokens: both dark-theme blocks match", () => assert.deepEqual(darkAttr, darkMedia));
+test("tokens: both dark-theme blocks match", () => {
+  assert.ok(Object.keys(light).length > 10 && Object.keys(darkMedia).length > 10, "token blocks not found");
+  assert.deepEqual(darkAttr, darkMedia);
+});
 
 test("tokens: no colour values or font sizes outside tokens.css", () => {
   const files = readdirSync(cssDir, { recursive: true }).filter((f) => f.endsWith(".css") && f !== "tokens.css");
