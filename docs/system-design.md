@@ -206,6 +206,7 @@ export const ForecastTypes = {
   highTide:            { kind: "number",   unit: "feet",       decimals: 1, between: "none",         source: "noaa" },
   lowTide:             { kind: "number",   unit: "feet",       decimals: 1, between: "none",         source: "noaa" },
   temperature:         { kind: "number",   unit: "fahrenheit", decimals: 0, between: "line",         source: "openMeteo" },
+  humidity:            { kind: "number",   unit: "percent",    decimals: 0, between: "line",         source: "openMeteo" },  // hourly relative_humidity_2m; day summary only
   precipitationChance: { kind: "number",   unit: "percent",    decimals: 0, between: "hourEnding",   source: "openMeteo" },
   precipitationAmount: { kind: "number",   unit: "inches",     decimals: 2, between: "hourEnding",   source: "openMeteo" },
   sky:                 { kind: "category", values: "Sky",      between: "hourEnding",                source: "openMeteo" },
@@ -540,6 +541,10 @@ interface ChartVM {                                          // handed to uPlot 
 interface SelectionVM { startDay: DayKey; days: number; label: string; isToday: boolean; min: DayKey; max: DayKey; prev?: DayKey; next?: DayKey; }
 interface TableVM     { columns: string[]; rows: string[][]; status: Status }   // daily tides
 interface SourceVM    { id: SourceId; name: string; url: string; compareUrl?: string; status: Status }
+interface DaySummaryVM { items: { label: string; value: string }[]; status: Status }   // "Rain" · "0.24\u2009in"
+// ChartVM also carries summary?: string — "High 55°F · Low 46°F", "Total 0.24 in · chance up to 60%", "2–9 kt · gusts to 19 kt".
+// Both come from selectDayStats(set, timeRange) → { rainTotal, rainChanceMax, tempHigh, tempLow, sky (most severe),
+// windMin, windMax, gustMax, humidityMin, humidityMax (sunrise→sunset) }, each null without data.
 ```
 
 Example `selectHeroMetrics` output at 3:15 PM, 2026-12-31 (abridged; values illustrative). For a

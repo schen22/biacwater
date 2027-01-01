@@ -56,7 +56,7 @@ test("design: every fixture shows its status note, — when missing, and no NaN"
 });
 
 /** Components still waiting for their §12 row in docs/design-system.md. */
-const PENDING_DOCS = ["day-summary"];
+const PENDING_DOCS: string[] = [];
 
 test("design: the §12 table lists exactly the component files", () => {
   const doc = readFileSync(new URL("docs/design-system.md", root), "utf8");

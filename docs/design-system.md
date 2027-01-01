@@ -113,6 +113,7 @@ The test reads `tokens.css`, computes each pair in light and dark, and fails bel
 | DateBar | `SelectionVM` | specific | prev/next disabled at the ends |
 | DataTable | `TableVM` | yes: daily tides | all of §4 |
 | SourceList | `SourceVM[]` | specific | per source |
+| DaySummary | `DaySummaryVM` | specific: the selected day's rain total, high/low, most severe sky, wind range, max gust, daytime humidity range | all of §4 |
 | StatusNote | `Status` | yes, used inside the others | stale, error |
 | Header, ThemeToggle | — | from web-kit | — |
 
