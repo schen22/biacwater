@@ -17,6 +17,9 @@ export default function (eleventyConfig) {
     });
   });
   eleventyConfig.addWatchTarget("src/app/");
+  // 11ty's watcher parses imported files as plain JS and stops at TypeScript syntax in src/app;
+  // the watch target above already rebuilds on any change there.
+  eleventyConfig.setWatchJavaScriptDependencies(false);
 
   return { dir: { input: "src", includes: "_includes", data: "_data", output: "_site" } };
 }
