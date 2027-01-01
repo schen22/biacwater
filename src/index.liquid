@@ -7,6 +7,7 @@ layout: base.liquid
   {% include "components/date-bar.liquid" %}
   <div class="cards">
     <section class="card card-wide" aria-label="Conditions">
+      <p class="summary-time num" data-slot="time"></p>
       <div class="hero-list" data-ids="tide,wind,windGust,temperature,sky,precipitationChance,precipitationAmount"></div>
     </section>
     <input class="card-wide cursor-range" type="range" min="0" max="1439" step="1" aria-label="Time" data-slot="cursor">

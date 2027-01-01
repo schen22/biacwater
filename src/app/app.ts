@@ -9,6 +9,7 @@ import * as cursorInput from "./view/cursor.ts";
 import * as dataTable from "./view/data-table.ts";
 import * as dateBar from "./view/date-bar.ts";
 import * as heroMetric from "./view/hero-metric.ts";
+import { fillSlots } from "./view/dom.ts";
 import * as hoverCard from "./view/hover-card.ts";
 import * as sourceList from "./view/source-list.ts";
 import * as statusNote from "./view/status-note.ts";
@@ -44,6 +45,7 @@ function start(root: Element): void {
   const list = find("#source-list");
   const template = find<HTMLTemplateElement>("#hero-metric");
   const hero = heroMetric.mount(find(".hero-list"), template);
+  const summaryTime = find(".summary-time");
   const card = hoverCard.mount(find(".hover-card"), template);
   const charts = (["tide", "wind"] as const).map((id) => ({
     id,
@@ -93,7 +95,10 @@ function start(root: Element): void {
     dataTable.fill(table, selectTideTable(state, set, t), Sources.noaa);
     sourceList.fill(list, selectSources(set, t));
     // The slider speaks every summary metric; the card shows only the chart in use.
-    slider.render(selectCursor(state, set, hero.ids, t));
+    const summary = selectCursor(state, set, hero.ids, t);
+    slider.render(summary);
+    // The summary's numbers are for the cursor's time: say which time.
+    fillSlots(summaryTime, { time: { text: summary.label } });
     const cursor = selectCursor(state, set, card.idsFor(hoverOn ?? "tide"), t);
     for (const { id, view } of charts) {
       view.render(selectChart(id, state, set, t));

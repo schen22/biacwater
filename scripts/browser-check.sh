@@ -20,6 +20,7 @@ kill -0 $server 2>/dev/null || { echo "browser: FAILED local server did not star
   > "$tmp/dom.html" 2> "$tmp/chrome.log"
 bad=""
 grep -q 'data-slot="label"[^>]*>[^<][^<]*</p>' "$tmp/dom.html" || bad="$bad date-bar-empty"
+grep -q 'class="summary-time[^"]*"[^>]*>[^<][^<]*</p>' "$tmp/dom.html" || bad="$bad summary-time-empty"
 metrics=$(grep -o 'class="hero-metric' "$tmp/dom.html" | wc -l | tr -d ' ')
 [ "$metrics" -ge 6 ] || bad="$bad hero-metrics=$metrics"
 grep -qE '>[^<]*(undefined|NaN)[^<]*<' "$tmp/dom.html" && bad="$bad undefined-or-NaN"
