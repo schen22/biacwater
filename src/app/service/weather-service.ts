@@ -55,6 +55,8 @@ export function createWeatherService({ providers, cache, now, timeoutMs = 5000 }
   let forecasts: Forecasts = {};
   let view: TimeRange | undefined;
   let set: ForecastSet = { forecasts, status: { openMeteo: { state: "loading" }, noaa: { state: "loading" } } };
+  // The last set handed to onUpdate. prefetch changes `set` silently, so compare with this, not a snapshot.
+  let delivered: ForecastSet | undefined;
 
   const weather: { fetchedAt?: Instant; error?: LoadError; pending?: Promise<void> | undefined } = {};
   // A tide day is in at most one of these.
@@ -150,9 +152,8 @@ export function createWeatherService({ providers, cache, now, timeoutMs = 5000 }
 
   return {
     async load(timeRange, onUpdate) {
-      let seen = set;
       const emit = () => {
-        if (set !== seen) onUpdate((seen = set));
+        if (set !== delivered) onUpdate((delivered = set));
       };
       view = timeRange;
 
@@ -171,7 +172,7 @@ export function createWeatherService({ providers, cache, now, timeoutMs = 5000 }
         if (job) jobs.add(job);
       }
       // First paint: what's covered or cached, with `loading` on what is still on its way.
-      if (jobs.size) onUpdate((seen = set));
+      if (jobs.size) onUpdate((delivered = set));
       else emit();
       await Promise.all([...jobs].map((job) => job.then(emit)));
       return set;

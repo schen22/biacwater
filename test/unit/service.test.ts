@@ -200,3 +200,13 @@ test("service: a missing tide day outside the view does not set error", async ()
   const c = await s.service.load(today, s.onUpdate);
   assert.equal(c.status.noaa.state, "fresh");
 });
+
+test("service: after a quiet prefetch, the next load still delivers the prefetched days", async () => {
+  const s = setup();
+  await s.service.load(today, s.onUpdate);
+  s.service.prefetch(dayRange(day("2026-12-31"), 16));
+  await new Promise((done) => setTimeout(done, 5)); // let the prefetch land silently
+  const set = await s.service.load(dayRange(day("2027-01-01"), 4), s.onUpdate);
+  assert.equal(s.seen.at(-1), set);
+  assert.ok((s.seen.at(-1)?.forecasts.tide?.length ?? 0) > 2);
+});
