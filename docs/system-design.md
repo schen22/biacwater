@@ -367,11 +367,41 @@ Each provider is a thin `load` (builds the URL, calls `fetch`) plus a pure `pars
 that tests run on saved fixtures. Its field map (`Record<TypesFrom<…>, string>`) also builds the
 request's field list, so adding a type to the map is what makes it fetched.
 
-| Provider | Runs | One request covers | Notes |
+| Provider | Runs | Fetches | Turns the answer into |
 |---|---|---|---|
-| `OpenMeteoProvider` | browser | always all 16 days (`forecast_days=16`, fixed in the provider), whatever `timeRange` asks | `minutely_15`, `hourly`, `daily`, `timeformat=unixtime`, `timezone=America/Los_Angeles`, kn / °F / inch; sunrise → `daylight: day`, sunset → `daylight: night`; weather code → `Sky` |
-| `TideFileProvider` | browser | the day files inside `timeRange`, in parallel | same origin; long `Cache-Control` |
-| `NoaaTideProvider` | build | 13 months | `time_zone=gmt`, `datum=MLLW`, `interval=15` and `hilo` → the day files |
+| `OpenMeteoProvider` | browser | all 16 days in one request, whatever `timeRange` asks | wind, gusts and direction every 15 min; temperature, precipitation and sky every hour; sunrise and sunset each day |
+| `TideFileProvider` | browser | the day files inside `timeRange`, in parallel, from this site | tide every 15 min; NOAA's high and low times |
+| `NoaaTideProvider` | build | 13 months from NOAA, written into the day files | — (the build step, §3.5) |
+
+**The Open-Meteo request, explained.** The exact URL, built from the provider's field map:
+
+```text
+https://api.open-meteo.com/v1/forecast?latitude=37.5068&longitude=-122.2119&forecast_days=16
+  &minutely_15=wind_speed_10m,wind_gusts_10m,wind_direction_10m
+  &hourly=temperature_2m,precipitation_probability,precipitation,weather_code
+  &daily=sunrise,sunset
+  &timeformat=unixtime&timezone=America/Los_Angeles
+  &wind_speed_unit=kn&temperature_unit=fahrenheit&precipitation_unit=inch
+```
+
+| Setting | Means |
+|---|---|
+| `forecast_days=16` | today plus 15 days, Open-Meteo's maximum |
+| `minutely_15=…` | these values every 15 minutes (wind) |
+| `hourly=…` | these values every hour (temperature, precipitation, weather code) |
+| `daily=sunrise,sunset` | one sunrise and one sunset time per day |
+| `timeformat=unixtime` | times as plain timestamps (seconds since 1970), matching how we store time; no text to parse |
+| `timezone=America/Los_Angeles` | days start at Pacific midnight, so 16 days don't break at UTC midnight (4 PM here) |
+| `wind_speed_unit=kn` etc. | knots, °F and inches, so nothing needs converting |
+
+**How `parse` translates the answer:** each value becomes a `Forecast` of the matching type; timestamps
+× 1000 become `Instant`s; each sunrise becomes `{type: "daylight", value: "day"}` and each sunset
+`{type: "daylight", value: "night"}`; each weather code becomes a `Sky` value (45 → `fog`, unlisted
+→ `unknown`).
+
+**The NOAA request (build only):** `station=9414523`, `product=predictions`, `datum=MLLW` (heights
+above the standard tide-table zero), `time_zone=gmt` (UTC, converted to `Instant`s),
+`interval=15` for the curve and `interval=hilo` for NOAA's published high and low times.
 
 ### 4.2 `WeatherService`
 
