@@ -144,7 +144,8 @@ function start(root: Element): void {
     onNow: () => store.set(goNow(store.get(), now())),
   });
   statusNote.wire(root, () => void load());
-  document.addEventListener("pointerdown", (event) => {
+  // click, not pointerdown: a touch that scrolls the page must not close the cards.
+  document.addEventListener("click", (event) => {
     const inside = sliders.some(({ range }) => event.target === range) || charts.some(({ view }) => event.target instanceof Node && view.plot.contains(event.target));
     if (!inside) close();
   });
