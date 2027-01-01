@@ -19,6 +19,16 @@ Extends `~/.claude/skills/review-gates`. Only what's specific here.
 The pre-commit hook runs `gate:fast` (type check, unit tests, design checks 3–5); `npm install`
 installs it. Only the full gate builds, smoke-tests `npm run serve` and checks the budget.
 
+## Gate 2 here: two reviewers, in parallel, per batch (UI and tech alike)
+
+| Reviewer | Checks against | Also owns |
+|---|---|---|
+| **Design** | [Design system](../../../docs/design-system.md) (every section the code touches + the Checks list) and the PRD's user-facing requirements | strings, states, accessibility, tokens |
+| **Engineering** | [System design](../../../docs/system-design.md) contracts and the PRD's functional requirements and failure conditions | functional correctness, code quality, tests |
+
+Both Sonnet, read-only, diff only, blockers and should-fix. Findings are fixed forward (a new
+commit), never by reverting. A doc-vs-doc conflict goes to Sarah, not into code.
+
 ## Reviewer briefs (Gate 1 lens and every Gate 2 helper)
 
 Three docs define "correct" here. The brief's `## Decisions` pastes, for the code under review:

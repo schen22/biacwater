@@ -95,3 +95,5 @@ None.
 - 2026-12-31 · Doc conflicts settled (Sarah: "all"): sky uses hour-ending (PRD updated); chart y range
   fixed, widened only past it; marks "High · 5:46 PM · 6.2 ft"; dates shown only for times outside the
   selected day; "No forecast for this date" (empty day) / "…for this time" (one value).
+- 2026-12-31 · Gate 2 = two reviewers per batch: design (design system + PRD UI) and engineering
+  (system design + PRD function + code quality). Findings fixed forward.
