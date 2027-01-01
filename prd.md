@@ -1,81 +1,80 @@
-Website: web + mobile
-Backend: cloudflare
-Website name: biacwater.cloudflare.com
+# BIAC Water — PRD (v2)
 
-App Goal:
+**Goal:** one page at `biacwater.pages.dev` with every condition needed to decide whether to row
+at Redwood City Wharf 5, on phone and desktop. Numbers only; people decide (no verdict yet).
 
-- Easy way to check rowing conditions at biac to ensure when it's safe to row
+**Audience:** BIAC members (~150). Expected 10–100 visits/day.
 
-Requirements:
+## Constraints
 
-- P0: One-stop shop to check all P0 conditions that affect rowing
-- P0: Identify local tide at redwood city, wharf 5. Use tide information and how to display tide information from [freetides.com](https://freetides.com/california/san-francisco-bay/redwood-city-wharf-5)
-  - Display when high and low tide is, when incoming/outgoing
-  - Display hourly breakdown of tide graph, similar to freetides.com format
-  - Graph and tide information updates if date picker is updated
-- P0: Provide wind speed (typically we only row if wind is 0-5 mph)
-  - Hourly breakdown of wind
-  - Wind direction
-  - [wharf-5-rwc-source](https://www.windfinder.com/forecast/redwood_city_wharf_5)
-- P0: Enable date selection and have corresponding conditions update to selected date
-- P0: Support displaying draggable minute by minute update of all categories
-- P1: Identify temperature
-  - Hourly breakdown of temperature
-- P1: Provide precipitation type + levels
-- P1: Display info source so people can verify/fact check where data is coming from. (P1) Add clickable sources for if they want to view more details.
+- $0 to build, host and run. No API keys.
+- Location hard-coded: NOAA CO-OPS station 9414523 "Redwood City" (37.5068, -122.2119).
+- All times Pacific (`America/Los_Angeles`), whatever the viewer's zone.
+- Dates: today → today + 16 days.
+- Units: knots, feet (MLLW), °F. Data is stored in canonical units and converted only for
+  display, so a °C switch can be added later.
 
-Success criteria:
+## Data sources
 
-1. Display and pull all data info into a single page
-2. Display info that's mobile + web friendly.
-3. Expected flow: Default information to 'now' based on when users land. If users select a date, all data is synced to selected date for users to know if it's safe to row.
-4. Failure case: data does not load, and is hard to consume and use.
-5. Hard-code all data forecasts to pull data from redwood city wharf 5
-6. Create a netlify or cloudflare link that points to the main domain: biacwater for anyone to access
-7. Ensure all calls and requests + maintanence is free and no charge.
+| Data | Source | When fetched |
+|---|---|---|
+| Tide highs/lows + 15-min curve | NOAA CO-OPS predictions API | At build time, a rolling year, one static file per day; monthly scheduled rebuild |
+| Wind (speed, gusts, direction; 15-min), temperature, precipitation, sky (incl. fog), sunrise/sunset | Open-Meteo forecast API | At run time, one call per visit covering all 16 days |
 
-Design requirements:
+freetides.com and windfinder.com are "compare" links only; the app never calls them.
 
-1. Each data type will have a hero metric shown
-2. Every data will share the same data metric interface where there's: metric title, hero metric, metric source, metric graph
-3. Every data will conform to the same interface and supports: returning metric at a queried point in time, as triggered via: default time, selected time, and draggable time (on the hour of selected day)
-4. Data format structure will be reused and resized to stack on top of each other depending on window size/dimensions
-5. All fonts and styles will be standardized and maintained in the same file to be reused across the website
-6. Data sources should be agnostic of data type, so if a data source is ever 'down,' there can be backup api queries we can call for the information we want
+## Requirements
 
-Rough Sys Design Thoughts:
+**P0**
+1. **Tide:** high/low times and heights, rising/falling, curve for the selected day.
+2. **Wind:** speed, gusts, direction in knots, curve for the selected day.
+3. **Date picker:** today … +16 days; defaults to today, cursor at now.
+4. **Time cursor:** tap or drag across the selected day in 15-min steps (00:00–23:45); one
+   vertical line across all graphs; every card's hero number shows the value at the cursor.
+5. **Metric card:** every metric uses the same component: title · hero number · source link ·
+   graph. Cards stack in one column on phones and form a grid when wider.
 
-Web Visit > ForecastData API Call (client)> WeatherService < > DataSources
+**P1**
+6. Temperature (°F).
+7. Precipitation: amount + chance.
+8. Sunrise/sunset; sky conditions (cloudy, sunny, fog …).
 
-- Prioritize loading hero metrics: tide / wind (and other p1 metrics) right now
-- Async load hourly breakdown per metric
-- As thumb or cursor drags across graph, display loaded data to the right of the cursor in an easily consumable form. As data comes in, have the data summarized as users scroll.
-- If user taps on an hour, have a line cut down all graphs to identify and display what the weather forecast is at that point in time
+**Later** (not built until asked)
+Go/no-go verdict · "measured now" readings from station 9414523 · backup weather source
+(NWS `api.weather.gov`) · °C switch · Windfinder-style hourly table.
 
-data types:
-Time:
+### Values between data points (at 15-min cursor steps)
 
-- LocalTime (time zone)
-- EstimatedTime
+| Metric | Native step | At the cursor |
+|---|---|---|
+| Wind | 15 min | as is |
+| Tide | 15 min (NOAA) | as is |
+| Temperature | 1 h | linear interpolation |
+| Precipitation, sky | 1 h | the hour's value, held |
 
-ForecastType:
+## Success criteria
 
-- Wind
-  - Wind gusts (max kts)
-  - Wind speed (kts)
-- Temperature
-- Tide
-  - Height
-  - Type (Rising, Falling, High, Low)
-- Precipitation
-- Sunrise
-- Sunset
-- WeatherType: Cloudy, Sunny, Fog, etc.
+1. All P0 metrics on one page, readable at 360 px and at desktop width.
+2. On load: today's date, cursor at the current 15-min step, hero numbers for that moment.
+3. Changing date or cursor updates every card in step.
+4. Every card links to its source for fact-checking.
+5. Deployed at `biacwater.pages.dev`, $0 running cost.
 
-fn calls:
+### Performance targets (measure, then re-evaluate; not a blocker)
 
-- currentConditions(): returns all hero metrics
-  - forecast: (forecastType, amount, unit, metadata)
-    - i.e. (wind, 3, kts, west) or (temperature, 12, celcius)
-  - temperature
-- forecast(weatherType, time_period [or time?]) -> ForecastConditions
+| Target | Budget |
+|---|---|
+| Hero numbers visible, phone on 4G, first visit (p75) | ≤ 1.5 s |
+| All graphs drawn | ≤ 2.5 s |
+| Date change | ≤ 100 ms (all data already loaded) |
+| Cursor drag | 60 fps, no network |
+| JS + CSS shipped, gzipped | ≤ 50 KB |
+| Lighthouse mobile performance | ≥ 90 |
+
+## Failure conditions
+
+- A source fails or takes more than 5 s → only that card shows an error, a source link and a
+  retry. The other cards still work.
+- Open-Meteo down but a previous response is cached in the browser → show it, labelled
+  "as of <time>".
+- No data for a date or time → "No forecast for this date" or "—", never a stale number.
