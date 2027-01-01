@@ -51,7 +51,8 @@ Multi-day views (3d / 7d / 14d) · custom start and end times · go/no-go verdic
 | Wind | 15 min | as is |
 | Tide | 15 min (NOAA) | as is |
 | Temperature | 1 h | linear interpolation |
-| Precipitation, sky | 1 h | the hour's value, held |
+| Precipitation | 1 h | the total for the hour ending at the next reading |
+| Sky | 1 h | the last reading, held |
 
 ## Success criteria
 

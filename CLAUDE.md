@@ -54,3 +54,5 @@ Update `PLAN.md`, then sort lessons: project-specific → **Lessons** below; app
 every project → `~/.claude` (see `~/.claude/CLAUDE.md`).
 
 ## Lessons
+- 2026-12-31 · A whole-doc reviewer of `docs/system-design.md` (~620 lines) plus two other docs cost
+  64k tokens. Review the design doc by section (time, data, service, view models) at ~600 lines and up.

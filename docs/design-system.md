@@ -36,7 +36,7 @@ tokens file wins and this page gets corrected.
 | loading | the layout at full size with a placeholder value; nothing jumps when data lands |
 | fresh | the value |
 | stale | the value + "as of 7:42 AM" in the `stale` colour |
-| error | last good value if any (as stale), else "—" + "Couldn't load forecast" + Retry + source link |
+| error | "—" + "Couldn't load forecast" + Retry + source link (with cached data the state is stale, not error) |
 | missing (`null`) | "—" with the reason on hover/focus ("No forecast for this time") |
 
 ## 5. Time
@@ -108,7 +108,7 @@ The test reads `tokens.css`, computes each pair in light and dark, and fails bel
 | TimeChart | `ChartVM` | yes: series styles, marks, night, cursor | all of §4 |
 | HoverCard | `CursorVM` | yes | rows carry their own states |
 | DateBar | `SelectionVM` | specific | prev/next disabled at the ends |
-| DataTable | `TableVM` | yes: daily tides, sun times | all of §4 |
+| DataTable | `TableVM` | yes: daily tides | all of §4 |
 | SourceList | `SourceVM[]` | specific | per source |
 | StatusNote | `Status` | yes, used inside the others | stale, error |
 | Header, ThemeToggle | — | from web-kit | — |
