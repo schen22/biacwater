@@ -115,7 +115,7 @@ The test reads `tokens.css`, computes each pair in light and dark, and fails bel
 | DataTable | `TableVM` | yes: daily tides | all of §4 |
 | SourceList | `SourceVM[]` | specific: under each chart, its data source + Compare | per source |
 | DayTable | `DayTableVM` | specific: the selected day every 3 hours (4a–9p): Time · Tide · Wind · Temp · Weather, current row marked, update line; scrolls sideways past its width with Time pinned | all of §4 |
-| DaySummary | `DaySummaryVM` | specific: the selected day's rain total, high/low, feels-like high/low, most severe sky, wind range, max gust, daytime humidity range | all of §4 |
+| DaySummary | `DaySummaryVM` | specific: the selected day's rain total, high/low, feels-like high/low, sunrise/sunset, most severe sky, wind range, max gust, daytime humidity range | all of §4 |
 | StatusNote | `Status` | yes, used inside the others | stale, error |
 | Header, ThemeToggle | — | from web-kit | — |
 

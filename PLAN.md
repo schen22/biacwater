@@ -137,3 +137,8 @@ None.
   the charts for now (she may want it elsewhere); horizontal scroll allowed as a fallback (data-table
   exception). Update line uses only what one request gives: fetch time, cache refresh, "Open-Meteo (best
   match)" — no model name until verified, no second request. PRD P0 4 and success 2 updated.
+- 2027-01-01 · Gate 2 on the batch since the first deploy (design 56k, engineering 63k tokens; before:
+  53–87k): 2 blockers (humidity slot missing; v1 cache hid new types) + 7 should-fix, all fixed forward.
+  Deferred: remove `selectHeroMetrics` (no app caller since the table replaced the summary card).
+  Sarah: no source list in the summary cards; the table's update line links Open-Meteo and NOAA; the
+  Daily summary has no source link for now (PRD success 4 met by charts + table).

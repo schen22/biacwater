@@ -548,7 +548,7 @@ interface DayTableVM   { title: string; columns: string[]; rows: DayTableRowVM[]
 // a high/low inside the window adds its time. updated = fetch time, + the cache's fresh period, sources.
 interface DaySummaryVM { items: { label: string; value: string }[]; status: Status }   // "Rain" · "0.24\u2009in"
 // ChartVM also carries summary?: string — "High 55°F · Low 46°F", "Total 0.24 in · chance up to 60%", "2–9 kt · gusts to 19 kt".
-// Both come from selectDayStats(set, timeRange) → { rainTotal, rainChanceMax, tempHigh, tempLow, feelsHigh, feelsLow, sky (most severe),
+// Both come from selectDayStats(set, timeRange) → { rainTotal, rainChanceMax, tempHigh, tempLow, sunrise, sunset, feelsHigh, feelsLow, sky (most severe),
 // windMin, windMax, gustMax, humidityMin, humidityMax (sunrise→sunset) }, each null without data.
 ```
 
