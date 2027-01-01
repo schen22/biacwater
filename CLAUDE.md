@@ -57,3 +57,5 @@ every project → `~/.claude` (see `~/.claude/CLAUDE.md`).
 ## Lessons
 - 2026-12-31 · A whole-doc reviewer of `docs/system-design.md` (~620 lines) plus two other docs cost
   64k tokens. Review the design doc by section (time, data, service, view models) at ~600 lines and up.
+- 2026-12-31 · `npm run serve` broke while every gate passed: the gate only built. A path Sarah
+  uses must be exercised by the gate (now `scripts/serve-smoke.sh`); add the browser check at M4.
