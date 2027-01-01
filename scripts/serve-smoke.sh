@@ -21,7 +21,7 @@ bad=""
 check() {
   body=$(curl -s --max-time 5 -w '\n%{http_code}' "$url$1")
   code=$(printf '%s' "$body" | tail -n1)
-  [ "$code" = 200 ] && printf '%s' "$body" | grep -q -- "$2" || bad="$bad $1→$code"
+  [ "$code" = 200 ] && printf '%s' "$body" 2>/dev/null | grep -q -- "$2" || bad="$bad $1→$code"
 }
 check / '<main'
 check /about/ '<main'
