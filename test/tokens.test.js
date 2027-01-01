@@ -41,16 +41,27 @@ test("tokens: both dark-theme blocks match", () => {
   assert.deepEqual(darkAttr, darkMedia);
 });
 
-// Named colours (red, white…): in a colour property, every word left after removing var(…) must be
-// a non-colour keyword.
-const colourProp = /(?:^|[\s{;])(color|background(?:-color)?|fill|stroke|border(?:-(?:top|right|bottom|left|block|inline|start|end))*(?:-color)?|outline(?:-color)?|box-shadow|text-decoration(?:-color)?|caret-color|accent-color)\s*:\s*([^;]+)/;
-const okWords = new Set(["transparent", "currentcolor", "inherit", "initial", "unset", "revert", "none", "solid", "dashed", "dotted", "double", "auto", "thin", "medium", "thick", "inset", "important", "underline", "overline", "line-through", "wavy"]);
+// Named colours (red, white…): in every declaration of a colour property or custom property, each
+// word left after removing var(…) must be a non-colour keyword. Exported-style self-test below.
+const colourProp = /(?:^|[\s{;])(--[\w-]+|color|background(?:-color|-image)?|fill|stroke|border(?:-(?:top|right|bottom|left|block|inline|start|end))*(?:-color)?|outline(?:-color)?|box-shadow|text-decoration(?:-color)?|caret-color|accent-color)\s*:\s*([^;}]+)/g;
+const okWords = new Set(["transparent", "currentcolor", "inherit", "initial", "unset", "revert", "none", "solid", "dashed", "dotted", "double", "auto", "thin", "medium", "thick", "inset", "important", "underline", "overline", "line-through", "wavy", "var"]);
 function namedColour(line) {
-  const m = colourProp.exec(line);
-  if (!m) return false;
-  const words = m[2].replace(/var\([^)]*\)/g, "").match(/[a-z][a-z-]*/gi) ?? [];
-  return words.some((w) => !okWords.has(w.toLowerCase()) && !/^(px|rem|em|%|ch|vh|vw)$/.test(w));
+  for (const m of line.matchAll(colourProp)) {
+    const value = m[2].replace(/var\([^)]*\)/g, "");
+    const words = value.match(/[a-z][a-z-]*/gi) ?? [];
+    if (words.some((w) => !okWords.has(w.toLowerCase()) && !/^(px|rem|em|%|ch|vh|vw|s|ms|deg)$/.test(w))) return true;
+  }
+  return false;
 }
+
+test("tokens: the named-colour scan catches every declaration and spares keywords", () => {
+  for (const bad of ["a { color: red; }", "a { border: 1px solid var(--line); color: red; }", "a { margin: 0; background: var(--bg); color: white; }", "a { --x: white; }", "a { background-image: linear-gradient(red, blue); }"]) {
+    assert.ok(namedColour(bad), bad);
+  }
+  for (const ok of ["a { color: var(--ink); }", "a { color: currentColor; border-radius: 4px; }", "a { text-decoration: underline; border-top: 1px solid var(--line); }", "a { --wk-gap: var(--space-m); }"]) {
+    assert.ok(!namedColour(ok), ok);
+  }
+});
 
 test("tokens: no colour values or font sizes outside tokens.css", () => {
   const files = readdirSync(cssDir, { recursive: true }).filter((f) => f.endsWith(".css") && f !== "tokens.css");

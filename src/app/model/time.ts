@@ -20,6 +20,8 @@ export function fromUtcText(text: string): Instant | null {
   const same = back.getUTCFullYear() === y && back.getUTCMonth() === mo - 1 && back.getUTCDate() === d && back.getUTCHours() === h && back.getUTCMinutes() === mi;
   return same ? (t as Instant) : null;
 }
+/** Instant → "2026-12-31 08:00" in UTC, the inverse of fromUtcText (NOAA request dates). */
+export const toUtcText = (t: number): string => new Date(t).toISOString().slice(0, 16).replace("T", " ");
 /** Validates "YYYY-MM-DD" (e.g. a date-picker value). */
 export function parseDayKey(text: string): DayKey | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);

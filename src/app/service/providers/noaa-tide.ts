@@ -1,5 +1,5 @@
 // NOAA tide predictions, fetched and parsed at build time only (docs/system-design.md §4.1).
-import { dayKeyOf, dayRange, fromUtcText, MINUTE } from "../../model/time.ts";
+import { dayKeyOf, dayRange, fromUtcText, MINUTE, toUtcText } from "../../model/time.ts";
 import type { DayKey, NumberForecast, Provider, TideDayFile, TimeRange } from "../../model/types.ts";
 
 export type NoaaKind = "curve" | "hilo";
@@ -45,10 +45,7 @@ export function parseNoaa(raw: unknown, kind: NoaaKind): NumberForecast[] {
 }
 
 /** "20261231%2008:00" (UTC), as NOAA's begin_date and end_date take it. */
-const noaaDate = (ms: number): string => {
-  const iso = new Date(ms).toISOString();
-  return `${iso.slice(0, 10).replaceAll("-", "")}%20${iso.slice(11, 16)}`;
-};
+const noaaDate = (ms: number): string => toUtcText(ms).replaceAll("-", "").replace(" ", "%20");
 
 interface Deps {
   readonly fetch?: typeof fetch;

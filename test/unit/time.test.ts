@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dayRange, dayKeyOf, onDay, toMinute, formatTime, fromUnixSeconds, fromUtcText, parseDayKey, asInstant, MINUTE } from "../../src/app/model/time.ts";
+import { dayRange, dayKeyOf, onDay, toMinute, formatTime, fromUnixSeconds, fromUtcText, toUtcText, parseDayKey, asInstant, MINUTE } from "../../src/app/model/time.ts";
 import type { DayKey } from "../../src/app/model/types.ts";
 
 const day = (s: string) => parseDayKey(s) as DayKey;
@@ -54,11 +54,12 @@ test("time: formatTime styles clock, day, full, tick", () => {
   assert.equal(formatTime(asInstant(dayRange(day("2026-12-30"), 1).start + 15 * H), "tick"), "3p");
 });
 
-test("time: toMinute, fromUtcText, parseDayKey", () => {
+test("time: toMinute, fromUtcText, toUtcText, parseDayKey", () => {
   assert.equal(toMinute(asInstant(1798758942123)), 1798758900000);
   assert.equal(fromUtcText("2026-12-31 08:00"), Date.UTC(2026, 11, 31, 8));
   assert.equal(fromUtcText("2026-12-31T08:00"), null);
   assert.equal(fromUtcText("2027-13-45 99:99"), null);
+  assert.equal(toUtcText(Date.UTC(2026, 11, 31, 8)), "2026-12-31 08:00");
   assert.equal(parseDayKey("2027-02-30"), null);
   assert.equal(parseDayKey("2027-02-28"), "2027-02-28");
 });
