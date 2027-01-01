@@ -48,11 +48,9 @@ export const maxGust = (speed: string): string => `max ${speed}`;
 export const windFrom = (direction: string): string => `from ${direction}`;
 
 /** The line under the table; the times are formatted, and left out before the first fetch. */
-export const updateLine = (times?: { updated: string; refresh: string }): string => [
-  ...(times ? [`Updated ${times.updated}`, `refreshes after ${times.refresh}`] : []),
-  "Forecast: Open-Meteo (best match)",
-  "Tides: NOAA predictions",
-].join(" · ");
+/** The times half of the table's update line; the linked source credits follow it in the markup. */
+export const updateLine = (times?: { updated: string; refresh: string }): string =>
+  times ? `Updated ${times.updated} · refreshes after ${times.refresh}` : "";
 
 export const upTo = (value: string): string => `to ${value}`;
 

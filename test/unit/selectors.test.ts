@@ -354,11 +354,10 @@ test("day table: current row only on today; missing data shows a dash", () => {
 });
 
 test("day table: update line from the fetch time and cache period; loading omits times", () => {
-  const credit = "Forecast: Open-Meteo (best match) · Tides: NOAA predictions";
-  assert.equal(selectDayTable(state, tableSet, at(8)).updated, `Updated 7:42 AM · refreshes after 8:12 AM · ${credit}`);
+  assert.equal(selectDayTable(state, tableSet, at(8)).updated, "Updated 7:42 AM · refreshes after 8:12 AM");
   const loading: ForecastSet = { forecasts: {}, status: { noaa: fresh, openMeteo: { state: "loading" } } };
   const vm = selectDayTable(state, loading, at(8));
-  assert.equal(vm.updated, credit);
+  assert.equal(vm.updated, "");
   assert.equal(vm.status.state, "loading");
 });
 

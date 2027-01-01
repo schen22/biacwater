@@ -1,5 +1,5 @@
 // DayTable: one day in 3-hour rows, filled into a fixed skeleton (docs/design-system.md §12).
-import { Icons, Trend } from "../model/enums.ts";
+import { Icons, Sources, Trend } from "../model/enums.ts";
 import { NO_VALUE } from "../viewmodel/copy.ts";
 import type { DayTableVM } from "../viewmodel/types.ts";
 import { fillSlots, type Slot, type Slots } from "./dom.ts";
@@ -18,6 +18,10 @@ export function slots(vm: DayTableVM, source?: SourceLink): Slots {
     dayTable: { attrs: { "data-state": vm.status.state } },
     title: { text: vm.title },
     updated: { text: vm.updated },
+    sep: { hidden: vm.updated === "" },
+    // The credits link their sources (PRD success 4).
+    forecastLink: { attrs: { href: Sources.openMeteo.url } },
+    tidesLink: { attrs: { href: Sources.noaa.url } },
   };
   vm.columns.forEach((text, c) => (out[`col${c}`] = { text }));
   vm.rows.forEach((row, i) => {

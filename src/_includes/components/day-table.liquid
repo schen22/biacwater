@@ -45,7 +45,6 @@
       </table>
     </div>
   </div>
-  <p class="day-table-updated num" data-slot="updated"></p>
+  <p class="day-table-updated num"><span data-slot="updated"></span><span data-slot="sep" hidden> · </span>Forecast: <a data-slot="forecastLink">Open-Meteo</a> (best match) · Tides: <a data-slot="tidesLink">NOAA</a> predictions</p>
   {% include "components/status-note.liquid" %}
-  {% include "components/source-list.liquid" %}
 </section>

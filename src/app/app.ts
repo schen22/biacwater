@@ -104,9 +104,6 @@ function start(root: Element): void {
     dayTable.fill(threeHours, selectDayTable(state, set, t), Sources.openMeteo);
     dataTable.fill(table, selectTideTable(state, set, t), Sources.noaa);
     const sources = selectSources(set, t);
-    // Every card links the sources of its data (PRD success 4).
-    sourceList.fill(find("#day-summary .source-list"), sources.filter((s) => s.id === "openMeteo"));
-    sourceList.fill(find("#day-table .source-list"), sources);
     // The slider speaks every metric; the card shows only the chart in use.
     const summary = selectCursor(state, set, SLIDER_IDS, t);
     for (const { input } of sliders) input.render(summary);

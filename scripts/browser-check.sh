@@ -26,7 +26,7 @@ rows=$(printf '%s' "$body" | grep -o '<tr' | wc -l | tr -d ' ')
 [ "$rows" -eq 6 ] || bad="$bad day-table-rows=$rows"
 values=$(printf '%s' "$body" | grep -oE 'class="day-table-value[^"]*"[^>]*>[^<]+<' | wc -l | tr -d ' ')
 [ "$values" -eq 24 ] || bad="$bad day-table-values=$values"
-grep -q 'class="day-table-updated[^"]*"[^>]*>[^<]*Updated' "$tmp/dom.html" || bad="$bad update-line"
+grep -q 'class="day-table-updated[^"]*"[^>]*><span data-slot="updated">Updated' "$tmp/dom.html" || bad="$bad update-line"
 # The skeleton already has six rows of dashes: wind and temp must be filled in every row (live
 # Open-Meteo always covers today; tide isn't required, fixture tide files cover only two days).
 filled=$(grep -oE 'data-slot="r[0-5](wind|temp)">[^<]*[0-9]' "$tmp/dom.html" | wc -l | tr -d ' ')
