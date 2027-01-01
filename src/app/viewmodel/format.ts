@@ -8,18 +8,29 @@ import type { SourceStatus } from "../model/types.ts";
 import { compassPoints, loadFailed, NO_VALUE, unitWords, words } from "./copy.ts";
 import type { Status } from "./types.ts";
 
-/** The number alone, to the type's decimals: "2.9"; null → "—". */
+const MINUS = "\u2212";
+const THIN_SPACE = "\u2009";
+
+/** The number alone, to the type's decimals: "2.9", "−0.4"; null → "—". */
 export function formatNumber(type: NumberTypeId, value: number | null): string {
   if (value === null) return NO_VALUE;
   const { decimals } = ForecastTypes[type];
   const text = value.toFixed(decimals);
-  return Number(text) === 0 ? (0).toFixed(decimals) : text; // never "-0.0"
+  // Round first: a rounded zero has no sign (never "−0.0").
+  return Number(text) === 0 ? (0).toFixed(decimals) : text.replace("-", MINUS);
 }
 
 export const unitSymbol = (type: NumberTypeId): string => Units[ForecastTypes[type].unit].symbol;
 
-/** "5.8 ft". */
-export const withUnit = (type: NumberTypeId, value: number | null): string => `${formatNumber(type, value)} ${unitSymbol(type)}`;
+/** What follows a value, separator included: thin space before "ft" and "kt", none before "°F" and "%". */
+export function unitSuffix(type: NumberTypeId): string {
+  const symbol = unitSymbol(type);
+  return /^[°%]/.test(symbol) ? symbol : `${THIN_SPACE}${symbol}`;
+}
+
+/** "5.8 ft"; null → a bare "—". */
+export const withUnit = (type: NumberTypeId, value: number | null): string =>
+  value === null ? NO_VALUE : `${formatNumber(type, value)}${unitSuffix(type)}`;
 
 /** The 16-point name of a direction in degrees. */
 export const compassName = (degrees: number): string => compassPoints[Math.round(degrees / 22.5) % 16]!;
@@ -31,7 +42,7 @@ export const downwind = (degrees: number): number => (Math.round(degrees) + 180)
 export function spoken(type: NumberTypeId, text: string): string {
   if (text === NO_VALUE) return words.noData;
   const [one, many] = unitWords[ForecastTypes[type].unit];
-  return `${text} ${text === "1" ? one : many}`;
+  return `${text} ${text === "1" || text === `${MINUS}1` ? one : many}`;
 }
 
 export function formatStatus(source: SourceId, status: SourceStatus): Status {

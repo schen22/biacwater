@@ -1,5 +1,5 @@
 // Pure derivations from state and data (docs/system-design.md §5.3).
-import { Daylight, Sources } from "../model/enums.ts";
+import { Daylight, LoadState, Sources } from "../model/enums.ts";
 import type { SourceId } from "../model/enums.ts";
 import { ForecastTypes, isNumberType } from "../model/forecast-types.ts";
 import { categoryAt, forecastsIn, nextOf, trendAt, valueAt } from "../model/lookup.ts";
@@ -8,7 +8,7 @@ import type { ChartDef, ChartId, HeroMetricDef, HeroMetricId } from "../model/pr
 import { asInstant, dayKeyOf, dayRange, formatTime, MINUTE, toMinute } from "../model/time.ts";
 import type { CategoryForecast, DayKey, ForecastSet, Instant, NumberForecast, Selection, TimeRange } from "../model/types.ts";
 import { chartTitles, daylightWords, metricLabels, NO_VALUE, skyWords, tideColumns, tideWords, words } from "./copy.ts";
-import { compassName, downwind, formatNumber, formatStatus, spoken, unitSymbol, withUnit } from "./format.ts";
+import { compassName, downwind, formatNumber, formatStatus, spoken, unitSuffix, unitSymbol, withUnit } from "./format.ts";
 import type { AppState, ChartVM, CursorVM, HeroMetricVM, SelectionVM, SourceVM, Status, TableVM } from "./types.ts";
 
 /** Today and the 15 days after it: as far as the forecast goes. */
@@ -50,6 +50,15 @@ export const selectSelection = (state: AppState, now: Instant): SelectionVM => s
 
 const statusOf = (set: ForecastSet, source: SourceId): Status => formatStatus(source, set.status[source]);
 
+/** The source's status, noting when it is fresh yet has no reading for the selected dates. */
+function rangeStatus(set: ForecastSet, source: SourceId, readings: readonly NumberForecast[]): Status {
+  const status = statusOf(set, source);
+  if (status.state !== LoadState.fresh || readings.some((f) => f.value !== null)) return status;
+  return { ...status, note: words.noForecastDate };
+}
+
+const missing = (value: string): { reason?: string } => (value === NO_VALUE ? { reason: words.noForecastTime } : {});
+
 function nextTide(set: ForecastSet, t: Instant): string | undefined {
   const next = nextOf(set, ["highTide", "lowTide"], t);
   if (!next || next.value === null) return undefined;
@@ -78,15 +87,18 @@ function heroMetric(set: ForecastSet, id: HeroMetricId, t: Instant): HeroMetricV
   if (!isNumberType(id)) {
     const category = categoryAt(set, id, t);
     const value = category === null ? NO_VALUE : category === "day" || category === "night" ? daylightWords[category] : skyWords[category];
-    return { ...base, text: { label, value, unit: "", ...extra } };
+    return { ...base, text: { label, value, unit: "", ...missing(value), ...extra } };
   }
   const number = valueAt(set, id, t);
   if ("show" in type) {
     const value = number === null ? NO_VALUE : compassName(Math.round(number));
-    return { ...base, text: { label, value, unit: "", ...extra }, ...(number !== null && { rotateDeg: downwind(number) }) };
+    const text = { label, value, unit: "", ...missing(value), ...extra };
+    return { ...base, text, ...(number !== null && { rotateDeg: downwind(number) }) };
   }
   const trend = def.trend ? trendAt(set, id, t) : null;
-  return { ...base, text: { label, value: formatNumber(id, number), unit: unitSymbol(id), ...extra }, ...(trend && { trend }) };
+  const value = formatNumber(id, number);
+  const unit = number === null ? "" : unitSuffix(id);
+  return { ...base, text: { label, value, unit, ...missing(value), ...extra }, ...(trend && { trend }) };
 }
 
 const heroMetrics = (set: ForecastSet, ids: readonly HeroMetricId[], t: Instant): HeroMetricVM[] =>
@@ -191,7 +203,7 @@ function buildChart(id: ChartId, set: ForecastSet, start: Instant, end: Instant,
     night: def.night ? nightSpans(set, timeRange) : [],
     yRange: [low, high],
     ...(nowMinute >= start && nowMinute < end && { now: nowMinute }),
-    status: statusOf(set, source),
+    status: rangeStatus(set, source, numbersIn(set, main, timeRange)),
     sourceUrl: Sources[source].url,
   };
 }
@@ -211,11 +223,12 @@ export function selectChart(id: ChartId, state: AppState, set: ForecastSet, now:
 }
 
 const tideTable = lastCall((set: ForecastSet, start: Instant, end: Instant): TableVM => {
-  const rows = (["highTide", "lowTide"] as const)
-    .flatMap((type) => numbersIn(set, type, { start, end }).map((f) => ({ f, name: tideWords[type] })))
+  const readings = (["highTide", "lowTide"] as const).flatMap((type) => numbersIn(set, type, { start, end }));
+  const rows = readings
+    .map((f) => ({ f, name: f.type === "highTide" ? tideWords.highTide : tideWords.lowTide }))
     .sort((a, b) => a.f.time - b.f.time)
     .map(({ f, name }) => [name, formatTime(f.time, "clock"), withUnit(f.type, f.value)]);
-  return { columns: [...tideColumns], rows, status: statusOf(set, ForecastTypes.highTide.source) };
+  return { columns: [...tideColumns], rows, status: rangeStatus(set, ForecastTypes.highTide.source, readings) };
 });
 
 export function selectTideTable(state: AppState, set: ForecastSet): TableVM {

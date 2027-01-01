@@ -44,16 +44,19 @@ test("selectors: hero metrics format value, unit, trend, detail and status", () 
   assert.deepEqual(rows[0], {
     icon: "wave", status: { state: "fresh" }, trend: "rising",
     sourceUrl: "https://tidesandcurrents.noaa.gov/stationhome.html?id=9414523",
-    text: { label: "Tide", value: "2.9", unit: "ft", detail: "Next high 7:04 PM · 5.8 ft" },
+    text: { label: "Tide", value: "2.9", unit: "\u2009ft", detail: "Next high 7:04 PM · 5.8\u2009ft" },
   });
   assert.deepEqual(rows.map((r) => [r.text.label, r.text.value, r.text.unit]).slice(1), [
-    ["Wind", "5", "kt"], ["Gusts", "7", "kt"], ["Direction", "E", ""], ["Temperature", "55", "°F"],
-    ["Chance of rain", "20", "%"], ["Rain", "0.60", "in"], ["Sky", "Partly cloudy", ""], ["Daylight", "Day", ""],
+    ["Wind", "5", "\u2009kt"], ["Gusts", "7", "\u2009kt"], ["Direction", "E", ""], ["Temperature", "55", "°F"],
+    ["Chance of rain", "20", "%"], ["Rain", "0.60", "\u2009in"], ["Sky", "Partly cloudy", ""], ["Daylight", "Day", ""],
   ]);
   assert.equal(rows[8]!.text.detail, "Sunrise 7:23 AM · Sunset 5:00 PM");
   assert.equal(selectHeroMetrics(state, set), rows, "same inputs, same result");
   const empty = selectHeroMetrics(state, { ...set, forecasts: {} }, ["tide", "sky"]);
-  assert.deepEqual(empty.map((r) => r.text), [{ label: "Tide", value: "—", unit: "ft" }, { label: "Sky", value: "—", unit: "" }]);
+  assert.deepEqual(empty.map((r) => r.text), [
+    { label: "Tide", value: "—", unit: "", reason: "No forecast for this time" },
+    { label: "Sky", value: "—", unit: "", reason: "No forecast for this time" },
+  ]);
 
   const cursor = selectCursor(state, set, ["tide", "wind", "windDirection"], at(15, 15));
   assert.equal(cursor.label, "3:15 PM");
@@ -71,7 +74,7 @@ test("selectors: hero metrics format value, unit, trend, detail and status", () 
   assert.deepEqual([last.label, last.prev, last.next], ["Fri, Jan 15", "2027-01-14", undefined]);
   assert.deepEqual(selectTideTable(state, set), {
     columns: ["Tide", "Time", "Height"], status: { state: "fresh" },
-    rows: [["High", "6:28 AM", "8.1 ft"], ["Low", "1:02 PM", "1.2 ft"], ["High", "7:04 PM", "5.8 ft"]],
+    rows: [["High", "6:28 AM", "8.1\u2009ft"], ["Low", "1:02 PM", "1.2\u2009ft"], ["High", "7:04 PM", "5.8\u2009ft"]],
   });
 });
 
@@ -90,7 +93,7 @@ test("selectors: chart ignores the cursor; marks, night and now are inside the r
   assert.equal(selectChart("tide", moveCursor(state, at(9)), set, asInstant(now + 20_000)), tide);
   assert.equal(tide.title, "Tide · ft");
   assert.deepEqual(tide.series[0]!.points.map((p) => p[0]), [at(15), at(15, 15), at(15, 30), at(24)]);
-  assert.deepEqual(tide.marks.map((m) => m.label), ["High · 6:28 AM · 8.1 ft", "Low · 1:02 PM · 1.2 ft", "High · 7:04 PM · 5.8 ft"]);
+  assert.deepEqual(tide.marks.map((m) => m.label), ["High · 6:28 AM · 8.1\u2009ft", "Low · 1:02 PM · 1.2\u2009ft", "High · 7:04 PM · 5.8\u2009ft"]);
   assert.deepEqual(tide.night, [{ start: at(0), end: at(7, 23) }, { start: at(17), end: at(24) }]);
   assert.deepEqual(tide.yRange, [-2, 10]);
   assert.equal(tide.now, now);
@@ -138,4 +141,18 @@ test("selectors: hero containers with different metrics keep their own cached re
   const first = selectHeroMetrics(state, set, tideIds);
   selectHeroMetrics(state, set, windIds);
   assert.equal(selectHeroMetrics(state, set, tideIds), first);
+});
+
+test('selectors: empty range says "No forecast for this date"', () => {
+  const now = at(15, 15);
+  const none = { state: "fresh", note: "No forecast for this date" };
+  const far = pickDate(state, parseDayKey("2027-01-05")!, now);
+  for (const id of ["tide", "wind", "temperature", "precipitation"] as const) {
+    assert.deepEqual(selectChart(id, far, set, now).status, none, id);
+  }
+  assert.deepEqual(selectTideTable(far, set).status, none);
+  assert.deepEqual(selectChart("tide", state, set, now).status, { state: "fresh" });
+  // A source that isn't fresh keeps its own note.
+  const stale: ForecastSet = { forecasts, status: { noaa: { state: "stale", fetchedAt: at(7, 42) }, openMeteo: fresh } };
+  assert.equal(selectTideTable(far, stale).status.note, "as of 7:42 AM");
 });

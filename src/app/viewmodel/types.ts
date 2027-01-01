@@ -19,7 +19,15 @@ export interface Status {
 }
 
 export interface HeroMetricVM {
-  readonly text: { readonly label: string; readonly value: string; readonly unit: string; readonly detail?: string };
+  readonly text: {
+    readonly label: string;
+    readonly value: string;
+    /** Carries its own leading separator: " ft" (thin space), "°F", "%"; "" when there is none. */
+    readonly unit: string;
+    readonly detail?: string;
+    /** Why the value is "—", for hover and focus. */
+    readonly reason?: string;
+  };
   readonly trend?: Trend;
   readonly icon: IconId;
   /** Wind direction only: the arrow points downwind. */
