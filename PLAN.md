@@ -47,6 +47,11 @@ What to build: [PRD](prd.md). How: [system design](docs/system-design.md).
 
 ## Later
 
+- **Units toggle (US ↔ metric)**: convert on display, no second request (one call per visit). Toggle
+  beside the theme toggle, remembered in the browser, US by default. °F↔°C, in↔mm, ft↔m; wind stays
+  knots (or a separate kt / km/h / m/s choice: decide first). Chart ranges and fit steps per unit.
+  One helper lane (~100k) + reviews.
+
 - P1 cards: temperature, precipitation, sunrise/sunset, sky.
 - Multi-day views (3d / 7d / 14d) and custom start/end times: the range model already supports
   them ([system design: End to end](docs/system-design.md#26-end-to-end-page-opened-thu-dec-31-at-315-pm)).
