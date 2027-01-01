@@ -142,3 +142,4 @@ None.
   Deferred: remove `selectHeroMetrics` (no app caller since the table replaced the summary card).
   Sarah: no source list in the summary cards; the table's update line links Open-Meteo and NOAA; the
   Daily summary has no source link for now (PRD success 4 met by charts + table).
+- 2027-01-01 · Deployed after Gate 2 passed (Sarah: "deploy once reviews pass"): 3-hour table, humidity chart, day summary, review fixes (commit 95bf004, live NOAA build, 396 tide days, browser check ok).
