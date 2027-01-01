@@ -50,7 +50,7 @@ export type LoadState = (typeof LoadState)[keyof typeof LoadState];
 export const LoadError = { timeout: "timeout", http: "http", parse: "parse", offline: "offline" } as const;
 export type LoadError = (typeof LoadError)[keyof typeof LoadError];
 
-export const TimeStyle = { clock: "clock", day: "day", full: "full", tick: "tick" } as const;
+export const TimeStyle = { clock: "clock", day: "day", full: "full", tick: "tick", short: "short" } as const;
 export type TimeStyle = (typeof TimeStyle)[keyof typeof TimeStyle];
 
 export const Icons = {

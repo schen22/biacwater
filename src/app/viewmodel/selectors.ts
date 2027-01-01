@@ -441,7 +441,7 @@ function dayRow(set: ForecastSet, window: TimeRange, nowMinute: Instant): DayTab
     ...(trend && { trend }),
     trendWord: trend ? trendWords[trend] : "",
     extreme: extreme
-      ? `${extreme.type === "highTide" ? tideWords.highTide : tideWords.lowTide} ${formatTime(extreme.time, "clock")} · ${withUnit(extreme.type, extreme.value)}`
+      ? `${extreme.type === "highTide" ? tideWords.highTide : tideWords.lowTide} ${formatTime(extreme.time, "short")} · ${withUnit(extreme.type, extreme.value)}`
       : "",
     wind: withUnit("wind", speed),
     ...(direction !== null && { rotateDeg: downwind(direction) }),

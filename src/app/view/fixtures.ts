@@ -55,7 +55,7 @@ const blankRow: DayTableRowVM = {
   gust: maxGust(NO_VALUE), temp: NO_VALUE, sky: NO_VALUE, skyIcon: null, rain: "", current: false,
 };
 const fullRow: DayTableRowVM = {
-  time: "1p", tide: "4.5\u2009ft", trend: "rising", trendWord: "Rising", extreme: "High 2:15 PM · 5.1\u2009ft",
+  time: "1p", tide: "4.5\u2009ft", trend: "rising", trendWord: "Rising", extreme: "High 2:15p · 5.1\u2009ft",
   wind: "7\u2009kt", rotateDeg: 268, windFrom: windFrom("E"), gust: maxGust("12"), temp: "49°F",
   sky: "Partly cloudy", skyIcon: "sun", rain: "0.05\u2009in · 63%", current: true,
 };

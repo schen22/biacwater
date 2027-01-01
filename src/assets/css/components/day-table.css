@@ -60,7 +60,8 @@
   gap: calc(var(--space-xs) / 2);
 }
 
-.day-table-sky { flex-wrap: wrap; }
+/* Icon and word stay on one line. */
+.day-table-sky { white-space: nowrap; }
 
 .day-table-value {
   font-size: var(--text-m);

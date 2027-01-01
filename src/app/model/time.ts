@@ -97,6 +97,11 @@ export function formatTime(t: Instant, style: TimeStyle): string {
       const h = wallOf(t).h;
       return `${h % 12 === 0 ? 12 : h % 12}${h < 12 ? "a" : "p"}`;
     }
+    case "short": {
+      // "7:09a": the tick style with minutes, for tight table cells.
+      const { h, mi } = wallOf(t);
+      return `${h % 12 === 0 ? 12 : h % 12}:${String(mi).padStart(2, "0")}${h < 12 ? "a" : "p"}`;
+    }
   }
 }
 

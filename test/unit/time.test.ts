@@ -52,6 +52,8 @@ test("time: formatTime styles clock, day, full, tick", () => {
   assert.equal(formatTime(t, "full"), "Wed, Dec 30 · 4:12 PM");
   assert.equal(formatTime(asInstant(dayRange(day("2026-12-30"), 1).start), "tick"), "12a");
   assert.equal(formatTime(asInstant(dayRange(day("2026-12-30"), 1).start + 15 * H), "tick"), "3p");
+  assert.equal(formatTime(asInstant(dayRange(day("2026-12-30"), 1).start + 19 * 60_000), "short"), "12:19a");
+  assert.equal(formatTime(asInstant(dayRange(day("2026-12-30"), 1).start + 14 * H + 5 * 60_000), "short"), "2:05p");
 });
 
 test("time: toMinute, fromUtcText, toUtcText, parseDayKey", () => {
