@@ -1,0 +1,49 @@
+/* HoverCard, the cursor line and the time slider (docs/design-system.md §7, §10). */
+.hover-card {
+  position: absolute;
+  inset-block-start: 0;
+  z-index: 1;
+  inline-size: 12rem;
+  padding: var(--space-xs);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  pointer-events: none;
+}
+
+.hover-card-time {
+  margin: 0 0 var(--space-xs);
+  font-size: var(--text-s);
+  font-weight: var(--weight-strong);
+}
+
+.hover-card-rows {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-xs);
+}
+
+.hover-card .hero-label { font-size: var(--text-xs); }
+.hover-card .hero-value { font-size: var(--text-m); }
+.hover-card .hero-unit, .hover-card .hero-detail, .hover-card .status-note { font-size: var(--text-xs); }
+.hover-card .status-note p { margin: 0; }
+/* The card can't be clicked; the charts and readings carry Retry and the source. */
+.hover-card .status-note button, .hover-card .status-note a { display: none; }
+
+.cursor-line {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  border-inline-start: 1px dashed var(--ink);
+  pointer-events: none;
+}
+
+#conditions .cursor-range {
+  inline-size: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  accent-color: var(--accent);
+}

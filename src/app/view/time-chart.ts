@@ -55,7 +55,7 @@ function theme() {
   return { token, size, family: token("--font") };
 }
 
-function build(el: HTMLElement, current: () => ChartVM): uPlot {
+function build(el: HTMLElement, current: () => ChartVM, drawn: (u: uPlot) => void): uPlot {
   const vm = current();
   const { token, size, family } = theme();
   const ratio = () => uPlot.pxRatio;
@@ -152,18 +152,34 @@ function build(el: HTMLElement, current: () => ChartVM): uPlot {
         { ...axis, size: 32 },
       ],
       series: [{}, ...series],
-      hooks: { drawClear: [shadeNight], draw: [overlay] },
+      hooks: { drawClear: [shadeNight], draw: [overlay, drawn] },
     },
     chartData(vm),
     el,
   );
 }
 
+type Instant = ChartVM["timeRange"]["start"];
+
 /** `el` is the component's root. The same ChartVM object again does nothing. */
-export function mount(el: HTMLElement) {
+export function mount(el: HTMLElement, onPick: (t: Instant) => void) {
   const plot = el.querySelector<HTMLElement>(".time-chart-plot")!;
+  const line = document.createElement("div");
+  line.className = "cursor-line";
   let vm: ChartVM | undefined;
   let chart: uPlot | undefined;
+  let cursor: Instant | undefined;
+
+  /** Pixels from the left of the plot area, once the chart has been drawn. */
+  function offset(t: Instant): number | undefined {
+    const x = chart?.valToPos(seconds(t), "x");
+    return x !== undefined && Number.isFinite(x) ? x : undefined;
+  }
+  function placeLine(): void {
+    const x = cursor === undefined ? undefined : offset(cursor);
+    line.hidden = x === undefined;
+    if (x !== undefined) line.style.transform = `translateX(${x}px)`;
+  }
 
   const destroy = () => {
     chart?.destroy();
@@ -172,8 +188,9 @@ export function mount(el: HTMLElement) {
   function draw(): void {
     // Loading and error leave the box empty at full size.
     if (!vm || (vm.status.state !== LoadState.fresh && vm.status.state !== LoadState.stale)) return destroy();
-    if (chart) chart.setData(chartData(vm));
-    else chart = build(plot, () => vm!);
+    if (chart) return chart.setData(chartData(vm));
+    chart = build(plot, () => vm!, placeLine);
+    chart.over.append(line);
   }
   const retheme = () => {
     destroy();
@@ -184,12 +201,55 @@ export function mount(el: HTMLElement) {
   new MutationObserver(retheme).observe(document.documentElement, { attributeFilter: ["data-theme"] });
   window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", retheme);
 
+  // Drag and tap. A finger moving up or down is scrolling the page (touch-action: pan-y), so touch
+  // picks only once it moves sideways, or lifts without having scrolled.
+  let press: { x: number; y: number; dragging: boolean } | undefined;
+  function pick(event: PointerEvent): void {
+    if (!chart) return;
+    const { left, width } = chart.over.getBoundingClientRect();
+    const x = Math.max(0, Math.min(event.clientX - left, width));
+    onPick((chart.posToVal(x, "x") * 1000) as Instant);
+  }
+  function drag(event: PointerEvent): void {
+    press!.dragging = true;
+    plot.setPointerCapture(event.pointerId);
+    pick(event);
+  }
+  plot.addEventListener("pointerdown", (event) => {
+    if (!event.isPrimary || event.button !== 0) return;
+    press = { x: event.clientX, y: event.clientY, dragging: false };
+    if (event.pointerType !== "touch") drag(event);
+  });
+  plot.addEventListener("pointermove", (event) => {
+    if (!press) return;
+    if (press.dragging) return pick(event);
+    const across = Math.abs(event.clientX - press.x);
+    if (across > 6 && across > Math.abs(event.clientY - press.y)) drag(event);
+  });
+  plot.addEventListener("pointerup", (event) => {
+    if (press) pick(event);
+    press = undefined;
+  });
+  plot.addEventListener("pointercancel", () => {
+    press = undefined;
+  });
+
   return {
+    plot,
     render(next: ChartVM): void {
       if (next === vm) return;
       vm = next;
       fillSlots(el, slots(vm));
       draw();
+    },
+    setCursor(t: Instant): void {
+      cursor = t;
+      placeLine();
+    },
+    /** The cursor's position inside `plot`; undefined while there is no chart. */
+    xOf(t: Instant): number | undefined {
+      const x = offset(t);
+      return x === undefined ? undefined : chart!.over.offsetLeft + x;
     },
   };
 }

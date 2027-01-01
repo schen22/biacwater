@@ -1,7 +1,7 @@
 // Every component in every state (docs/design-system.md § Checks 1); the compiler wants them all.
 import { LoadState, Sources } from "../model/enums.ts";
 import { loadFailed, metricLabels, NO_VALUE, tideColumns, words } from "../viewmodel/copy.ts";
-import type { ChartVM, HeroMetricVM, SelectionVM, SourceVM, Status, TableVM } from "../viewmodel/types.ts";
+import type { ChartVM, CursorVM, HeroMetricVM, SelectionVM, SourceVM, Status, TableVM } from "../viewmodel/types.ts";
 
 export type FixtureState = LoadState | "missing";
 
@@ -81,4 +81,17 @@ export const timeChart: Record<FixtureState, ChartVM> = {
   stale: chart(statusNote.stale, windSeries),
   error: chart(statusNote.error, []),
   missing: chart(statusNote.missing, []),
+};
+
+const cursorAt = (status: Status, row: HeroMetricVM): CursorVM => ({
+  t: at(8 * HOUR), label: "8:00 AM", isNow: false, min: at(0), max: at(24 * HOUR - 60_000),
+  ariaValueText: "8:00 AM", rows: [row],
+});
+
+export const hoverCard: Record<FixtureState, CursorVM> = {
+  loading: cursorAt(statusNote.loading, heroMetric.loading),
+  fresh: cursorAt(statusNote.fresh, heroMetric.fresh),
+  stale: cursorAt(statusNote.stale, heroMetric.stale),
+  error: cursorAt(statusNote.error, heroMetric.error),
+  missing: cursorAt(statusNote.fresh, heroMetric.missing),
 };

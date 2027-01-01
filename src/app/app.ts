@@ -5,15 +5,17 @@ import { createCache } from "./service/cache.ts";
 import { openMeteoProvider } from "./service/providers/open-meteo.ts";
 import { createTideFileProvider } from "./service/providers/tide-file.ts";
 import { createWeatherService } from "./service/weather-service.ts";
+import * as cursorInput from "./view/cursor.ts";
 import * as dataTable from "./view/data-table.ts";
 import * as dateBar from "./view/date-bar.ts";
 import * as heroMetric from "./view/hero-metric.ts";
+import * as hoverCard from "./view/hover-card.ts";
 import * as sourceList from "./view/source-list.ts";
 import * as statusNote from "./view/status-note.ts";
 import * as timeChart from "./view/time-chart.ts";
-import { goNow, init, pickDate, tick } from "./viewmodel/actions.ts";
+import { goNow, init, keyStep, moveCursor, pickDate, tick } from "./viewmodel/actions.ts";
 import { words } from "./viewmodel/copy.ts";
-import { selectAvailable, selectChart, selectHeroMetrics, selectSelection, selectSources, selectTideTable, selectTimeRange } from "./viewmodel/selectors.ts";
+import { selectAvailable, selectChart, selectCursor, selectHeroMetrics, selectSelection, selectSources, selectTideTable, selectTimeRange } from "./viewmodel/selectors.ts";
 import { createStore } from "./viewmodel/store.ts";
 
 const now = () => asInstant(Date.now());
@@ -40,19 +42,67 @@ function start(root: Element): void {
   const bar = find("#date-bar");
   const table = find("#tide-table");
   const list = find("#source-list");
-  const hero = heroMetric.mount(find(".hero-list"), find<HTMLTemplateElement>("#hero-metric"));
-  const charts = (["tide", "wind"] as const).map((id) => ({ id, view: timeChart.mount(find(`[data-chart="${id}"]`)) }));
+  const template = find<HTMLTemplateElement>("#hero-metric");
+  const hero = heroMetric.mount(find(".hero-list"), template);
+  const card = hoverCard.mount(find(".hover-card"), template);
+  const charts = (["tide", "wind"] as const).map((id) => ({
+    id,
+    view: timeChart.mount(find(`[data-chart="${id}"]`), (t) => {
+      hoverOn = id;
+      scrub(moveCursor(store.get(), t));
+    }),
+  }));
+  const range = find<HTMLInputElement>(".cursor-range");
+  const slider = cursorInput.mount(range, {
+    onPick: (t) => {
+      hoverOn ??= "tide";
+      scrub(moveCursor(store.get(), t));
+    },
+    onKey: (key) => {
+      hoverOn ??= "tide";
+      scrub(keyStep(store.get(), key, now()));
+    },
+  });
+  /** The chart the hover card is over; undefined while it is closed. */
+  let hoverOn: "tide" | "wind" | undefined;
+  let frame: number | undefined;
   find("[data-datum]").textContent = words.datum;
 
+  /** At most one render per frame, however fast the pointer moves. */
+  function schedule(): void {
+    frame ??= requestAnimationFrame(render);
+  }
+  function scrub(next: ReturnType<typeof store.get>): void {
+    store.set(next);
+    // Also when the cursor didn't move: the card may have just opened.
+    schedule();
+  }
+  function close(): void {
+    hoverOn = undefined;
+    card.hide();
+  }
+
   function render(): void {
+    if (frame !== undefined) cancelAnimationFrame(frame);
+    frame = undefined;
     const state = store.get();
     const set = service.current();
     const t = now();
     dateBar.fill(bar, selectSelection(state, t), state.followNow);
     hero.render(selectHeroMetrics(state, set, t, hero.ids));
-    for (const { id, view } of charts) view.render(selectChart(id, state, set, t));
     dataTable.fill(table, selectTideTable(state, set, t), Sources.noaa);
     sourceList.fill(list, selectSources(set, t));
+    const cursor = selectCursor(state, set, card.ids, t);
+    slider.render(cursor);
+    for (const { id, view } of charts) {
+      view.render(selectChart(id, state, set, t));
+      view.setCursor(cursor.t);
+    }
+    const over = charts.find(({ id }) => id === hoverOn)?.view;
+    const x = over?.xOf(cursor.t);
+    if (!over || x === undefined) return card.hide();
+    card.render(cursor);
+    card.show(over.plot, x);
   }
   const load = () => service.load(selectTimeRange(store.get()), render);
 
@@ -60,9 +110,10 @@ function start(root: Element): void {
   store.subscribe((state) => {
     if (state.selection !== selection) {
       selection = state.selection;
+      close();
       void load();
     }
-    render();
+    schedule();
   });
   dateBar.wire(bar, {
     onPick: (value) => {
@@ -72,6 +123,17 @@ function start(root: Element): void {
     onNow: () => store.set(goNow(store.get(), now())),
   });
   statusNote.wire(root, () => void load());
+  document.addEventListener("pointerdown", (event) => {
+    const inside = event.target === range || charts.some(({ view }) => event.target instanceof Node && view.plot.contains(event.target));
+    if (!inside) close();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") close();
+  });
+  // Tabbing away closes it. Pressing on a chart also blurs, but with nowhere focus went.
+  range.addEventListener("blur", (event) => {
+    if (event.relatedTarget) close();
+  });
 
   const everyMinute = () =>
     setTimeout(() => {

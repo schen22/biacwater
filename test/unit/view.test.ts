@@ -2,10 +2,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
+import * as cursorInput from "../../src/app/view/cursor.ts";
 import * as dataTable from "../../src/app/view/data-table.ts";
 import * as dateBar from "../../src/app/view/date-bar.ts";
 import * as fixtures from "../../src/app/view/fixtures.ts";
 import * as heroMetric from "../../src/app/view/hero-metric.ts";
+import * as hoverCard from "../../src/app/view/hover-card.ts";
 
 test("view: hero metric shows Retry and source only on error, reason only when missing", () => {
   const error = heroMetric.slots(fixtures.heroMetric.error);
@@ -56,4 +58,19 @@ test("view: the page includes every component", () => {
   for (const file of readdirSync(new URL("../../src/_includes/components/", import.meta.url))) {
     assert.ok(included.has(`components/${file}`), file);
   }
+});
+
+test("view: the range input counts minutes from the start of the range", () => {
+  const vm = fixtures.hoverCard.fresh;
+  assert.equal(cursorInput.toInput(vm.t, vm.min), 480);
+  assert.equal(cursorInput.fromInput(480, vm.min), vm.t);
+  assert.deepEqual(cursorInput.slots(vm)["cursor"]!.attrs, { max: "1439", value: "480", "aria-valuetext": "8:00 AM" });
+});
+
+test("view: the hover card flips left of the cursor near the right edge", () => {
+  assert.equal(hoverCard.placeCard(100, 192, 600), 112);
+  assert.equal(hoverCard.placeCard(500, 192, 600), 296);
+  // No room on either side: toward the roomier one, inside the chart.
+  assert.equal(hoverCard.placeCard(100, 192, 270), 78);
+  assert.equal(hoverCard.placeCard(200, 192, 270), 0);
 });
