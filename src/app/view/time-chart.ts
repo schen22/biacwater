@@ -27,26 +27,6 @@ export function chartData(vm: ChartVM): [number[], ...(number | null | undefined
   return [times.map(seconds), ...columns];
 }
 
-export interface MarkBox { readonly x: number; readonly y: number; readonly width: number }
-export interface PlacedMark { readonly left: number; readonly top: number }
-export interface Bounds { readonly left: number; readonly top: number; readonly width: number; readonly height: number }
-
-/**
- * Where each mark's label goes, in time order: above its point, or below when it would collide with
- * an earlier label or leave the top. Labels are kept inside the plot sideways.
- */
-export function placeMarks(marks: readonly MarkBox[], height: number, gap: number, bounds: Bounds): PlacedMark[] {
-  const placed: (PlacedMark & { width: number })[] = [];
-  for (const { x, y, width } of marks) {
-    const left = Math.max(bounds.left, Math.min(x - width / 2, bounds.left + bounds.width - width));
-    const above = y - gap - height;
-    const collides = placed.some((p) => left < p.left + p.width && p.left < left + width && above < p.top + height && p.top < above + height);
-    const below = collides || above < bounds.top;
-    placed.push({ left, width, top: below ? y + gap : above });
-  }
-  return placed.map(({ left, top }) => ({ left, top }));
-}
-
 /** Canvas can't use CSS variables, so the tokens are read when the chart is built. */
 function theme() {
   const style = getComputedStyle(document.documentElement);
@@ -106,19 +86,13 @@ function build(el: HTMLElement, current: () => ChartVM, drawn: (u: uPlot) => voi
       ctx.stroke();
       ctx.restore();
     }
-    ctx.font = `${size * px}px ${family}`;
-    ctx.textAlign = "left";
-    ctx.textBaseline = "top";
-    const points = marks.map((m) => ({ x: x(u, m.t), y: u.valToPos(m.value, "y", true), width: ctx.measureText(m.label).width }));
-    const labels = placeMarks(points, size * px, 6 * px, bbox);
-    points.forEach((point, i) => {
-      ctx.fillStyle = colors[0]!;
+    // High/low marks are dots only: the tide table under the chart gives their times and heights.
+    ctx.fillStyle = colors[0]!;
+    for (const m of marks) {
       ctx.beginPath();
-      ctx.arc(point.x, point.y, 3 * px, 0, 2 * Math.PI);
+      ctx.arc(x(u, m.t), u.valToPos(m.value, "y", true), 3 * px, 0, 2 * Math.PI);
       ctx.fill();
-      ctx.fillStyle = ink;
-      ctx.fillText(marks[i]!.label, labels[i]!.left, labels[i]!.top);
-    });
+    }
     ctx.restore();
   }
 
