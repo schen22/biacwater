@@ -131,3 +131,11 @@ test("selectors: stale, error and loading status notes", () => {
   assert.deepEqual(row!.status, { state: "stale", note: "Couldn't refresh · as of 7:42 AM" });
   assert.deepEqual(selectTideTable(state, kept).status, row!.status);
 });
+
+test("selectors: hero containers with different metrics keep their own cached result", () => {
+  const tideIds = ["tide"] as const;
+  const windIds = ["wind", "windGust"] as const;
+  const first = selectHeroMetrics(state, set, tideIds);
+  selectHeroMetrics(state, set, windIds);
+  assert.equal(selectHeroMetrics(state, set, tideIds), first);
+});

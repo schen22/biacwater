@@ -92,10 +92,15 @@ function heroMetric(set: ForecastSet, id: HeroMetricId, t: Instant): HeroMetricV
 const heroMetrics = (set: ForecastSet, ids: readonly HeroMetricId[], t: Instant): HeroMetricVM[] =>
   ids.map((id) => heroMetric(set, id, t));
 
-const heroMetricsAt = lastCall(heroMetrics);
+// One cache per id list, so containers showing different metrics don't evict each other.
+// Callers pass constant arrays (a fresh literal per call would miss every time).
+const heroCaches = new WeakMap<readonly HeroMetricId[], typeof heroMetrics>();
 
-export const selectHeroMetrics = (state: AppState, set: ForecastSet, ids: readonly HeroMetricId[] = heroMetricIds): HeroMetricVM[] =>
-  heroMetricsAt(set, ids, state.cursor);
+export function selectHeroMetrics(state: AppState, set: ForecastSet, ids: readonly HeroMetricId[] = heroMetricIds): HeroMetricVM[] {
+  let cached = heroCaches.get(ids);
+  if (!cached) heroCaches.set(ids, (cached = lastCall(heroMetrics)));
+  return cached(set, ids, state.cursor);
+}
 
 /** "tide 2.9 feet": unit words, not symbols, for screen readers. */
 function spokenRow(id: HeroMetricId, row: HeroMetricVM): string {
