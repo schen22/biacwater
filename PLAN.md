@@ -18,6 +18,9 @@ What to build: [PRD](prd.md). How: [system design](docs/system-design.md).
 - Replace the placeholder palette in `tokens.css` and verify contrast pairs in
   `docs/design-system.md`; replace `wk-wordmark.liquid`.
 - Deploy to Cloudflare Pages (`biacwater.pages.dev`) + monthly scheduled rebuild.
+- Sarah reviews the parsing commits (`parseOpenMeteo`, `parseNoaa`): each must produce the agreed
+  `Forecast` objects ([system design: Types](docs/system-design.md#33-types-modeltypests)) and be
+  tested on a fixture saved from the real API response.
 - Design-system checks in the gate from milestone 1 ([design system: Checks](docs/design-system.md#checks-in-npm-run-gate));
   `/components/` fixture page once the first two components exist.
 - Measure against [PRD: Performance targets](prd.md#performance-targets-measure-then-re-evaluate-not-a-blocker).
@@ -78,3 +81,5 @@ None.
 - 2026-12-31 · Charts drawn with uPlot (23 KB gz; Chart.js measured 64 KB, over budget alone).
 - 2026-12-31 · Design system holds data-presentation rules (numbers, states, time, chart anatomy,
   colour) and the gate checks that enforce them.
+- 2026-12-31 · Tide day files hold finished `Forecast` objects (the build converts once; the browser
+  only checks the version). ~150 B more per day gzipped.

@@ -333,16 +333,21 @@ Worked example, cursor at **3:15 PM, 2026-12-31**:
 
 ### 3.5 Files and cache entries (the contracts between lanes)
 
-`/data/tide/2026-12-31.json`, written at build time and read by `TideFileProvider`. Pairs of
-`[time, feet]`, compact on the wire; the provider turns them into `Forecast` objects:
+`/data/tide/2026-12-31.json`, written at build time and read by `TideFileProvider`. It already holds
+finished `Forecast` objects, so the browser only runs `JSON.parse` and checks `v`; no conversion.
+(Measured: 736 B gzipped per day, vs 584 B for compact `[time, feet]` pairs, about 150 B more.)
 
 ```json
 {
   "v": 1,
   "day": "2026-12-31",
-  "tide":     [[1798704000000, 5.12], [1798704900000, 5.48], "… every 15 min through the next day's 00:00"],
-  "highTide": [[1798727280000, 8.06], [1798772640000, 5.84]],
-  "lowTide":  [[1798751580000, 1.31]]
+  "forecasts": [
+    { "type": "tide",     "time": 1798704000000, "value": 5.12, "unit": "feet", "source": "noaa" },
+    "… tide every 15 min through the next day's 00:00 …",
+    { "type": "highTide", "time": 1798727280000, "value": 8.06, "unit": "feet", "source": "noaa" },
+    { "type": "lowTide",  "time": 1798751580000, "value": 1.31, "unit": "feet", "source": "noaa" },
+    { "type": "highTide", "time": 1798772640000, "value": 5.84, "unit": "feet", "source": "noaa" }
+  ]
 }
 ```
 
@@ -370,8 +375,8 @@ request's field list, so adding a type to the map is what makes it fetched.
 | Provider | Runs | Fetches | Turns the answer into |
 |---|---|---|---|
 | `OpenMeteoProvider` | browser | all 16 days in one request, whatever `timeRange` asks | wind, gusts and direction every 15 min; temperature, precipitation and sky every hour; sunrise and sunset each day |
-| `TideFileProvider` | browser | the day files inside `timeRange`, in parallel, from this site | tide every 15 min; NOAA's high and low times |
-| `NoaaTideProvider` | build | 13 months from NOAA, written into the day files | — (the build step, §3.5) |
+| `TideFileProvider` | browser | the day files inside `timeRange`, in parallel, from this site | nothing to convert: the files already hold `Forecast` objects (`readTideFile` only checks the version) |
+| `NoaaTideProvider` | build | 13 months from NOAA | `parseNoaa` → `Forecast` objects (tide every 15 min, NOAA's high and low times), written into the day files (§3.5) |
 
 **The Open-Meteo request, explained.** The exact URL, built from the provider's field map:
 
@@ -604,7 +609,7 @@ What the final layout looks like is in [PLAN: Next](../PLAN.md#next).
 - `lookup: trendAt rising/falling/steady; nextOf finds 7:04 PM high after 3:15 PM`
 - `open-meteo: fixture parses to 1,536 × 3 wind forecasts, 384 × 4 hourly, 32 daylight; unknown weather code → Sky.unknown`
 - `noaa: fixture parses to 15-min tide and NOAA's high/low times for the day`
-- `tide file: schema v1; ends at the next day's 00:00; today → +15 plus 60 days exist`
+- `tide file: holds Forecast objects (schema v1); ends at the next day's 00:00; today → +15 plus 60 days exist`
 - `service: fresh cache skips fetch; stale paints then refetches; timeout → error; failure keeps stale`
 - `service: load(timeRange) fetches only the tide files inside it; Open-Meteo once for all 16 days`
 - `actions: pickDate keeps wall-clock time and clamps to available; tick moves a past selection to today`
