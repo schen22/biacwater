@@ -1,9 +1,8 @@
 /* web-kit 0.1.0 · components/header/header.css
  *
- * Wide: wordmark left, nav then toggle right, one row.
- * Narrow (< 45rem, keep in sync with --wk-wrap-at): row 1 wordmark + toggle,
- * row 2 nav links wrapping horizontally — never a vertical stack that pushes
- * content below the fold.
+ * Wordmark left, nav then toggle right, one row at every width.
+ * Local edit (BIAC Water): the nav is one short link, so it stays on the
+ * wordmark's row on phones instead of wrapping to a second row.
  */
 .wk-header {
   box-sizing: border-box;        /* 100% + padding must not overflow on sites without a reset */
@@ -27,10 +26,6 @@
   text-decoration: none;
 }
 
-.wk-nav {
-  order: 3;
-  flex-basis: 100%;
-}
 
 .wk-nav__items {
   display: flex;
@@ -65,9 +60,3 @@
   outline-offset: 2px;
 }
 
-@media (min-width: 45rem) {
-  .wk-nav {
-    order: 0;
-    flex-basis: auto;
-  }
-}
