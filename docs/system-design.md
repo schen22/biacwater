@@ -234,7 +234,7 @@ Each is an `as const` object with its type derived from it; adding an entry is t
 | `Trend` | rising, falling, steady | — (calculated, §3.4) |
 | `LoadState` | loading, fresh, stale, error | — |
 | `LoadError` | timeout, http, parse, offline | — |
-| `Icons` | one per hero metric (wave, wind, gust, arrow, thermometer, drop, cloud, sun) | SVG symbol id; `IconId = keyof typeof Icons` |
+| `Icons` | one per hero metric (wave, wind, gust, arrow, thermometer, drop, rain, cloud, sun) | SVG symbol id; `IconId = keyof typeof Icons` |
 | `ChartColors` | tide, wind, gust, temp, precip | CSS variable name (`--c-tide` …); `ColorToken = keyof typeof ChartColors` |
 
 ```ts
@@ -503,7 +503,6 @@ Every data view model carries the same `Status`, so loading / stale / error look
 interface Status { state: LoadState; note?: string }        // note: "as of 7:42 AM", "Couldn't load forecast"
 
 interface HeroMetricVM {
-  forecast: Forecast | null;                                 // the value at the cursor (calculated), for anything that needs the raw number
   text: { label: string; value: string; unit: string; detail?: string };   // "Tide" · "2.9" · "ft" · "Next high 7:04 PM · 5.8 ft"
   trend?: Trend;
   icon: IconId;
@@ -538,21 +537,17 @@ interface SourceVM    { id: SourceId; name: string; url: string; compareUrl?: st
 ```
 
 Example `selectHeroMetrics` output at 3:15 PM, 2026-12-31 (abridged; values illustrative). For a
-category type, `text.value` is its `copy.ts` wording ("Fog", "Day"), `unit` is empty, and
-`forecast` is the reading in effect at the cursor (the `hold` reading).
+category type, `text.value` is its `copy.ts` wording ("Fog", "Day") and `unit` is empty.
 
 ```json
 [
-  { "forecast": { "type": "tide", "time": 1798758900000, "value": 2.93, "unit": "feet", "source": "noaa" },
-    "text": { "label": "Tide", "value": "2.9", "unit": "ft", "detail": "Next high 7:04 PM · 5.8 ft" },
+  { "text": { "label": "Tide", "value": "2.9", "unit": "ft", "detail": "Next high 7:04 PM · 5.8 ft" },
     "trend": "rising", "icon": "wave", "status": { "state": "fresh" },
     "sourceUrl": "https://tidesandcurrents.noaa.gov/stationhome.html?id=9414523" },
-  { "forecast": { "type": "wind", "time": 1798758900000, "value": 5.2, "unit": "knots", "source": "openMeteo" },
-    "text": { "label": "Wind", "value": "5", "unit": "kt" }, "icon": "wind", "status": { "state": "fresh" },
+  { "text": { "label": "Wind", "value": "5", "unit": "kt" }, "icon": "wind", "status": { "state": "fresh" },
     "sourceUrl": "https://open-meteo.com/" },
   "… Gusts (7 kt) and Direction (\"E\", rotateDeg 268: from 88°, arrow downwind) follow the same shape …",
-  { "forecast": { "type": "daylight", "time": 1798730580000, "value": "day", "source": "openMeteo" },
-    "text": { "label": "Daylight", "value": "Day", "unit": "", "detail": "Sunrise 7:23 AM · Sunset 5:00 PM" },
+  { "text": { "label": "Daylight", "value": "Day", "unit": "", "detail": "Sunrise 7:23 AM · Sunset 5:00 PM" },
     "icon": "sun", "status": { "state": "fresh" }, "sourceUrl": "https://open-meteo.com/" }
 ]
 ```
@@ -585,6 +580,7 @@ export const HeroMetrics = {
   windDirection:       { icon: "arrow" },
   temperature:         { icon: "thermometer" },
   precipitationChance: { icon: "drop" },
+  precipitationAmount: { icon: "rain" },
   sky:                 { icon: "cloud" },
   daylight:            { icon: "sun", detail: "sunTimes" },     // detail: "Sunrise 7:23 AM · Sunset 5:00 PM" for the cursor's day
 } as const satisfies Partial<Record<ForecastTypeId, HeroMetricDef>>;

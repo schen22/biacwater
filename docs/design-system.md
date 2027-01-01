@@ -70,7 +70,7 @@ tokens file wins and this page gets corrected.
 - Semantic tokens only: `--ink`, `--muted`, `--surface`, `--line`, `--accent`, one per forecast
   type shown in a chart (`--c-tide`, `--c-wind`, `--c-gust`, `--c-temp`, `--c-precip`), plus
   `--stale`, `--error`, `--night`.
-- Wind bars use a knot scale (bins defined once in `tokens.css`) with a legend.
+- Wind bars use the one `--c-wind` colour (knot-band colours are Later).
 - Colour is never the only signal: every coloured value also has its number, label, shape or dash.
 
 ## 9. Contrast (verified by a test, both themes)

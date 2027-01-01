@@ -30,6 +30,7 @@ What to build: [PRD](prd.md). How: [system design](docs/system-design.md).
 - P1 cards: temperature, precipitation, sunrise/sunset, sky.
 - Multi-day views (3d / 7d / 14d) and custom start/end times: the range model already supports
   them ([system design: End to end](docs/system-design.md#26-end-to-end-page-opened-thu-dec-31-at-315-pm)).
+- Wind bars coloured by knot bands, with a legend.
 - See [PRD: Later](prd.md#requirements).
 
 ## Known test failures
@@ -83,3 +84,5 @@ None.
   colour) and the gate checks that enforce them.
 - 2026-12-31 · Tide day files hold finished `Forecast` objects (the build converts once; the browser
   only checks the version). ~150 B more per day gzipped.
+- 2026-12-31 · Precipitation amount is its own hero metric. One wind colour (knot bands Later).
+  `HeroMetricVM` drops `forecast`: views get formatted text only.
