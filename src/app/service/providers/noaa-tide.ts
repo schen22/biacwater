@@ -1,6 +1,6 @@
 // NOAA tide predictions, fetched and parsed at build time only (docs/system-design.md §4.1).
-import { fromUtcText, MINUTE } from "../../model/time.ts";
-import type { NumberForecast, Provider, TimeRange } from "../../model/types.ts";
+import { dayKeyOf, dayRange, fromUtcText, MINUTE } from "../../model/time.ts";
+import type { DayKey, NumberForecast, Provider, TideDayFile, TimeRange } from "../../model/types.ts";
 
 export type NoaaKind = "curve" | "hilo";
 
@@ -98,4 +98,34 @@ export class NoaaTideProvider implements Provider {
       await this.#sleep(wait);
     }
   }
+}
+
+/**
+ * Readings → one file per Pacific day, each ending at the next day's 00:00. Days the tide readings
+ * don't span end to end are left out; a gap inside the span throws.
+ */
+export function toDayFiles(forecasts: readonly NumberForecast[]): TideDayFile[] {
+  const sorted = [...forecasts].sort((a, b) => a.time - b.time);
+  const byDay = new Map<DayKey, NumberForecast[]>();
+  for (const f of sorted) {
+    const day = dayKeyOf(f.time);
+    const own = byDay.get(day);
+    if (own) own.push(f);
+    else byDay.set(day, [f]);
+  }
+  const tides = sorted.filter((f) => f.type === "tide");
+  const first = tides[0];
+  const last = tides.at(-1);
+  const files: TideDayFile[] = [];
+  for (const [day, own] of byDay) {
+    const { start, end } = dayRange(day, 1);
+    if (!first || !last || start < first.time || end > last.time) continue;
+    const midnight = (byDay.get(dayKeyOf(end)) ?? []).filter((f) => f.type === "tide" && f.time === end);
+    const inDay = [...own, ...midnight];
+    const found = inDay.filter((f) => f.type === "tide").length;
+    const expected = (end - start) / (15 * MINUTE) + 1;
+    if (found !== expected) throw new Error(`tide ${day}: ${found} readings, expected ${expected}`);
+    files.push({ v: 1, day, forecasts: inDay });
+  }
+  return files;
 }
