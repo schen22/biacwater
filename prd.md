@@ -10,7 +10,7 @@ at Redwood City Wharf 5, on phone and desktop. Numbers only; people decide (no v
 - $0 to build, host and run. No API keys.
 - Location hard-coded: NOAA CO-OPS station 9414523 "Redwood City" (37.5068, -122.2119).
 - All times Pacific (`America/Los_Angeles`), whatever the viewer's zone.
-- Dates: today → today + 16 days.
+- Dates: today → today + 15 days (Open-Meteo's 16-day maximum, today included).
 - Units: knots, feet (MLLW), °F. Data is stored in canonical units and converted only for
   display, so a °C switch can be added later.
 
@@ -28,7 +28,7 @@ freetides.com and windfinder.com are "compare" links only; the app never calls t
 **P0**
 1. **Tide:** high/low times and heights, rising/falling, curve for the selected day.
 2. **Wind:** speed, gusts, direction in knots, curve for the selected day.
-3. **Date picker:** today … +16 days; defaults to today, cursor at now.
+3. **Date picker:** today … +15 days; defaults to today, cursor at now.
 4. **Time cursor:** tap or drag across the selected day minute by minute; one vertical line
    across all graphs; a readout shows the time and every hero number at the cursor.
 5. **Metric card:** every metric uses the same component: title · hero number · source link ·
