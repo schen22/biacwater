@@ -58,6 +58,7 @@ test("time: toMinute, fromUtcText, parseDayKey", () => {
   assert.equal(toMinute(asInstant(1798758942123)), 1798758900000);
   assert.equal(fromUtcText("2026-12-31 08:00"), Date.UTC(2026, 11, 31, 8));
   assert.equal(fromUtcText("2026-12-31T08:00"), null);
+  assert.equal(fromUtcText("2027-13-45 99:99"), null);
   assert.equal(parseDayKey("2027-02-30"), null);
   assert.equal(parseDayKey("2027-02-28"), "2027-02-28");
 });
