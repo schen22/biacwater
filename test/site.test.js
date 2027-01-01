@@ -5,13 +5,14 @@ import assert from "node:assert/strict";
 import { execSync } from "node:child_process";
 import { mkdtempSync, readFileSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { gzipSync } from "node:zlib";
 import { join } from "node:path";
 
 const out =
   process.env.SITE_OUT ??
   (() => {
     const dir = join(mkdtempSync(join(tmpdir(), "site-")), "site");
-    execSync(`npx @11ty/eleventy --output=${dir} --quiet`, { stdio: "ignore" });
+    execSync(`npx @11ty/eleventy --output=${dir}/ --quiet`, { stdio: "ignore" });
     return dir;
   })();
 const pages = readdirSync(out, { recursive: true })
@@ -45,11 +46,10 @@ test("header marks exactly the current page", () => {
   assert.match(about[1], /href="\/about\/" aria-current="page"/);
 });
 
-test("custom JS stays under 50 lines", () => {
-  const dir = new URL("../src/assets/js/", import.meta.url).pathname;
-  const lines = readdirSync(dir)
-    .filter((f) => f.endsWith(".js"))
-    .flatMap((f) => readFileSync(join(dir, f), "utf8").split("\n"))
-    .filter((l) => l.trim() && !l.trim().startsWith("//"));
-  assert.ok(lines.length < 50, `${lines.length} lines`);
+test("JS + CSS shipped stay within 50 KB gzipped", () => {
+  const files = readdirSync(out, { recursive: true })
+    .filter((f) => /\.(js|css)$/.test(f) && !f.startsWith("data"));
+  const gz = files.reduce((sum, f) => sum + gzipSync(readFileSync(join(out, f))).length, 0);
+  assert.ok(files.some((f) => f.endsWith("app.js")), "app.js bundle is built");
+  assert.ok(gz <= 50 * 1024, `${gz} B gzipped`);
 });

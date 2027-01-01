@@ -50,11 +50,11 @@ flowchart LR
 
 | Layer | Folder | May import | Knows about |
 |---|---|---|---|
-| Model | `src/assets/js/model/` | nothing | time, types, forecast types, lookups (`valueAt` …), presentation registries |
-| Service | `src/assets/js/service/` | model | HTTP, JSON shapes of each API, cache |
-| View model | `src/assets/js/viewmodel/` | model | state, formatting, copy; **not** HTTP or DOM |
-| View | `src/assets/js/view/` + `src/_includes/components/` | viewmodel | DOM, uPlot, events |
-| Composition root | `src/assets/js/app.ts` | all | wiring only, no logic |
+| Model | `src/app/model/` | nothing | time, types, forecast types, lookups (`valueAt` …), presentation registries |
+| Service | `src/app/service/` | model | HTTP, JSON shapes of each API, cache |
+| View model | `src/app/viewmodel/` | model | state, formatting, copy; **not** HTTP or DOM |
+| View | `src/app/view/` + `src/_includes/components/` | viewmodel | DOM, uPlot, events |
+| Composition root | `src/app/app.ts` | all | wiring only, no logic |
 
 `test/layers.test.ts` parses the `import` lines and fails when a file crosses this table. The
 build (`src/_data/tides.ts`) imports `service/providers/noaa-tide.ts`; `parseNoaa` runs only at

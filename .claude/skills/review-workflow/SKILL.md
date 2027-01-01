@@ -14,7 +14,9 @@ Extends `~/.claude/skills/review-gates`. Only what's specific here.
 |---|---|
 | While iterating | `npm run gate:fast` |
 | Before each commit | `npm run gate` |
-| Prove a new test fails first | `node --test --test-name-pattern "<name>" test/<file>.test.js` |
+| Prove a new test fails first | `node --test --test-name-pattern "<name>" test/unit/<file>.test.ts` |
+
+The pre-commit hook runs `gate:fast` (type check + unit tests); `npm install` installs it.
 
 Constraints: those in `CLAUDE.md`. Visual sign-off is the user's; helpers take no
 screenshots.

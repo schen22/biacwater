@@ -1,0 +1,3 @@
+#!/bin/sh
+# Blocks a commit when the fast gate fails (installed by `npm install` via "prepare").
+npm run -s gate:fast || { echo "pre-commit: gate:fast failed"; exit 1; }

@@ -16,8 +16,8 @@ project are in `~/.claude/CLAUDE.md`; this file adds only what's specific here.
 - Priorities, in order: performance & accessibility → maintainability → visual polish.
 - $0 to run, no API keys. One live call per visit (Open-Meteo); tides are fetched at build
   time ([PRD: Data sources](prd.md#data-sources)).
-- Custom JS under 50 lines total (a test enforces it; to be raised for the data/graph
-  script, see `PLAN.md`). Prefer CSS.
+- Strict TypeScript in `src/app/` (model / service / viewmodel / view + `app.ts`), bundled by
+  esbuild into `assets/js/app.js`. JS + CSS shipped ≤ 50 KB gzipped (a test enforces it). Prefer CSS.
 - New UI = a view model + a component + fixtures for every state + a row in
   [design system: Components](docs/design-system.md#12-components). Reuse a component first.
 - `prefers-reduced-motion` respected; visible `:focus-visible`; touch targets ≥ 24px;

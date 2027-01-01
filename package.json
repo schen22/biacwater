@@ -5,11 +5,18 @@
   "scripts": {
     "build": "eleventy",
     "serve": "eleventy --serve",
-    "test": "node --test test/*.test.js",
+    "test": "node --test test/*.test.js test/unit/**/*.test.ts",
     "gate": "scripts/gate.sh",
-    "gate:fast": "scripts/gate.sh"
+    "gate:fast": "scripts/gate-fast.sh",
+    "prepare": "git config core.hooksPath .githooks"
   },
   "devDependencies": {
-    "@11ty/eleventy": "^3.1.0"
+    "@11ty/eleventy": "^3.1.0",
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.1.2"
+  },
+  "dependencies": {
+    "uplot": "^1.6.32"
   }
 }
