@@ -22,6 +22,13 @@ What to build: [PRD](prd.md). How: [system design](docs/system-design.md).
   `/components/` fixture page once the first two components exist.
 - Next-tide detail: show the date when the next tide is outside the selected day
   ([design system: Time](docs/design-system.md#5-time)).
+- **Start 2027-01-01 — Day summary** above the summary card, for the selected day, computed from data
+  already loaded (one request per visit): total rain (sum of hourly), high/low temp, sky = most severe
+  condition of the day (Open-Meteo's daily rule), wind range (min–max of 15-min speeds) + max gust,
+  humidity range (daytime). Needs **humidity as a new metric** (hourly `relative_humidity_2m`, %,
+  [system design §7](docs/system-design.md#7-extending)), a `DaySummaryVM` + `selectDaySummary`,
+  a DaySummary component with fixtures and a [§12](docs/design-system.md#12-components) row.
+  One helper + two reviewers.
 - From the M4 reviews (deferred): one Retry + source link per card, not per metric/table; refetch when
   a tab becomes visible again; wind chart text alternative; a test that every `data-ids` list in the
   markup parses; browser check needs live Open-Meteo for the charts (fails offline — stub it or
