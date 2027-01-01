@@ -67,7 +67,7 @@ export const dateBar: Record<"first" | "middle" | "last", SelectionVM> = {
 const at = (ms: number) => ms as ChartVM["timeRange"]["start"];
 const HOUR = 3_600_000;
 const chart = (status: Status, series: ChartVM["series"]): ChartVM => ({
-  id: "wind", title: "Wind · kt", timeRange: { start: at(0), end: at(24 * HOUR) }, series,
+  id: "wind", title: "Wind & gusts · kt", timeRange: { start: at(0), end: at(24 * HOUR) }, series,
   ticks: [{ t: at(0), label: "12a" }], marks: [], night: [], yRange: [0, 30], status, sourceUrl: Sources.openMeteo.url,
 });
 const windSeries: ChartVM["series"] = [

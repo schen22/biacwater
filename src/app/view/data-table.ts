@@ -29,7 +29,13 @@ function cell(tag: "th" | "td", name: string, scope?: "col" | "row"): HTMLElemen
   return el;
 }
 
+/** The last view model drawn into each table: the same object means nothing to rebuild. */
+const drawn = new WeakMap<Element, TableVM>();
+
 export function fill(el: Element, vm: TableVM, source?: SourceLink): void {
+  // Rebuilding rows on every drag frame would lose a reader's place and any selection.
+  if (drawn.get(el) === vm) return;
+  drawn.set(el, vm);
   el.querySelector("thead tr")!.replaceChildren(...vm.columns.map((_, c) => cell("th", `col${c}`, "col")));
   el.querySelector("tbody")!.replaceChildren(
     ...bodyRows(vm).map((row, r) => {

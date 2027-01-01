@@ -29,7 +29,7 @@ export const unitWords: Record<UnitId, readonly [string, string]> = {
 };
 
 export const chartTitles: Record<ChartId, string> = {
-  tide: "Tide", wind: "Wind", temperature: "Temperature", precipitation: "Rain",
+  tide: "Tide", wind: "Wind & gusts", temperature: "Temperature", precipitation: "Rain",
 };
 
 export const tideWords = { highTide: "High", lowTide: "Low" } as const;

@@ -24,9 +24,9 @@
   gap: var(--space-xs);
 }
 
-.hover-card .hero-label { font-size: var(--text-xs); }
+.hover-card .hero-label { font-size: var(--text-s); }
 .hover-card .hero-value { font-size: var(--text-m); }
-.hover-card .hero-unit, .hover-card .hero-detail, .hover-card .status-note { font-size: var(--text-xs); }
+.hover-card .hero-unit, .hover-card .hero-detail, .hover-card .status-note { font-size: var(--text-s); }
 .hover-card .status-note p { margin: 0; }
 /* The card can't be clicked; the charts and readings carry Retry and the source. */
 .hover-card .status-note button, .hover-card .status-note a { display: none; }

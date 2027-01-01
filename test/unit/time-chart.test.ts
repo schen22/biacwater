@@ -27,7 +27,7 @@ test("time chart: a mark at the top edge is labelled below", () => {
 });
 
 test("time chart: title from the view model, Retry and source only on error", () => {
-  assert.equal(slots(fixtures.timeChart.fresh)["title"]!.text, "Wind · kt");
+  assert.equal(slots(fixtures.timeChart.fresh)["title"]!.text, "Wind & gusts · kt");
   assert.equal(slots(fixtures.timeChart.fresh)["retry"]!.hidden, true);
   assert.equal(slots(fixtures.timeChart.error)["retry"]!.hidden, false);
   assert.equal(slots(fixtures.timeChart.error)["source"]!.text, "Open-Meteo");
