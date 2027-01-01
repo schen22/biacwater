@@ -188,6 +188,26 @@ function ticksIn({ start, end }: TimeRange): { t: Instant; label: string }[] {
   return ticks;
 }
 
+/** The fixed range, widened only where the data goes past it (design system §6). */
+function widen([low, high]: readonly [number, number], values: readonly number[]): [number, number] {
+  return [Math.min(low, ...values), Math.max(high, ...values)];
+}
+
+/** A range fitted to the data, for charts whose day-to-day variance is small (temperature, rain). */
+export function fitRange(values: readonly number[], fit: NonNullable<ChartDef["fit"]>): [number, number] {
+  const snap = (v: number) => Math.round(v * 1e6) / 1e6; // keep 0.05 steps free of float noise
+  // A floor anchors the axis (rain bars always start at 0); otherwise the range is padded both ways.
+  let low = fit.floor ?? Math.floor((Math.min(...values) - fit.pad) / fit.step) * fit.step;
+  let high = Math.ceil((Math.max(...values) + fit.pad) / fit.step) * fit.step;
+  if (high - low < fit.minSpan) {
+    const grow = fit.minSpan - (high - low);
+    const down = fit.floor === undefined ? grow / 2 : 0;
+    low = Math.floor((low - down) / fit.step) * fit.step;
+    high = Math.ceil((high + grow - down) / fit.step) * fit.step;
+  }
+  return [snap(low), snap(high)];
+}
+
 function buildChart(id: ChartId, set: ForecastSet, start: Instant, end: Instant, nowMinute: Instant): ChartVM {
   const def: ChartDef = Charts[id];
   const timeRange = { start, end };
@@ -219,12 +239,9 @@ function buildChart(id: ChartId, set: ForecastSet, start: Instant, end: Instant,
     }
   }
 
-  let [low, high]: [number, number] = [def.yRange[0], def.yRange[1]];
-  for (const value of [...series.flatMap((s) => s.points.map((p) => p[1])), ...marks.map((m) => m.value)]) {
-    if (value === null) continue;
-    low = Math.min(low, value);
-    high = Math.max(high, value);
-  }
+  const values = [...series.flatMap((s) => s.points.map((p) => p[1])), ...marks.map((m) => m.value)]
+    .filter((v): v is number => v !== null);
+  const [low, high] = def.fit && values.length ? fitRange(values, def.fit) : widen(def.yRange, values);
 
   return {
     id, timeRange, series, marks,

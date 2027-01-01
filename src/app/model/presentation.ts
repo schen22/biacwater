@@ -32,14 +32,19 @@ export interface ChartDef {
   readonly marks?: readonly NumberTypeId[];
   readonly arrows?: NumberTypeId;
   readonly night?: true;
-  /** Fixed y range so days compare at a glance (design system §6). */
+  /** Fixed y range so days compare at a glance (design system §6); the range before data arrives. */
   readonly yRange: readonly [number, number];
+  /**
+   * Fit the y range to the day's data instead (small-variance charts): padded by `pad`, snapped out to
+   * `step`, at least `minSpan` tall; `floor` anchors the bottom (bars from 0).
+   */
+  readonly fit?: { readonly pad: number; readonly step: number; readonly minSpan: number; readonly floor?: number };
 }
 
 export const Charts = {
   tide:          { series: [{ type: "tide", style: "area", color: "tide" }], marks: ["highTide", "lowTide"], night: true, yRange: [-2, 10] },
   wind:          { series: [{ type: "wind", style: "bars", color: "wind" }, { type: "windGust", style: "line", color: "gust" }], arrows: "windDirection", night: true, yRange: [0, 30] },
-  temperature:   { series: [{ type: "temperature", style: "line", color: "temp" }], night: true, yRange: [30, 100] },
-  precipitation: { series: [{ type: "precipitationAmount", style: "bars", color: "precip" }], yRange: [0, 0.5] },
+  temperature:   { series: [{ type: "temperature", style: "line", color: "temp" }], night: true, yRange: [30, 100], fit: { pad: 2, step: 5, minSpan: 10 } },
+  precipitation: { series: [{ type: "precipitationAmount", style: "bars", color: "precip" }], yRange: [0, 0.5], fit: { pad: 0.01, step: 0.05, minSpan: 0.1, floor: 0 } },
 } as const satisfies Record<string, ChartDef>;
 export type ChartId = keyof typeof Charts;

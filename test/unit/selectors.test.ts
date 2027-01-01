@@ -10,7 +10,7 @@ import type { CategoryForecast, Forecast, ForecastSet, Instant, NumberForecast, 
 import { parseOpenMeteo } from "../../src/app/service/providers/open-meteo.ts";
 import { init, moveCursor, pickDate } from "../../src/app/viewmodel/actions.ts";
 import {
-  selectChart, selectCursor, selectHeroMetrics, selectSelection, selectSources, selectTideTable,
+  fitRange, selectChart, selectCursor, selectHeroMetrics, selectSelection, selectSources, selectTideTable,
 } from "../../src/app/viewmodel/selectors.ts";
 
 const today = parseDayKey("2026-12-31")!;
@@ -101,7 +101,7 @@ test("selectors: chart ignores the cursor; marks, night and now are inside the r
   const wind = selectChart("wind", state, set, now);
   assert.deepEqual(wind.arrows!.map((a) => a.t), [0, 3, 6, 9, 12, 15, 18, 21].map((h) => at(h)));
   assert.ok(wind.arrows!.every((a) => a.rotateDeg === 268));
-  assert.deepEqual(selectChart("precipitation", state, set, now).yRange, [0, 0.6]);
+  assert.deepEqual(selectChart("precipitation", state, set, now).yRange, [0, 0.65]); // fitted: 0.6 in + pad, from 0
 
   const tomorrow = pickDate(state, parseDayKey("2027-01-01")!, now);
   const next = selectChart("tide", tomorrow, set, now);
@@ -217,4 +217,14 @@ test("lookup: no value is made up across a gap longer than 2 h", () => {
   const gappy: ForecastSet = { ...set, forecasts: { ...forecasts, tide: [num("tide", at(10), 2), num("tide", at(14), 4)] } };
   const tide = selectHeroMetrics(moveCursor(state, at(12)), gappy, at(12), ["tide"])[0];
   assert.deepEqual([tide?.text.value, tide?.text.reason], ["—", "No forecast for this time"]);
+});
+
+test("selectors: temperature and rain ranges fit the day; tide and wind stay fixed", () => {
+  const temp = { pad: 2, step: 5, minSpan: 10 };
+  assert.deepEqual(fitRange([50.4, 55.2], temp), [45, 60]);
+  assert.deepEqual(fitRange([52, 52.5], temp), [45, 60]); // a flat day is still ≥ 10 °F tall, on round steps
+  const rain = { pad: 0.01, step: 0.05, minSpan: 0.1, floor: 0 };
+  assert.deepEqual(fitRange([0, 0.02, 0.16], rain), [0, 0.2]);
+  assert.deepEqual(fitRange([0, 0, 0], rain), [0, 0.1]); // a dry day doesn't magnify drizzle noise
+  assert.deepEqual(selectChart("tide", state, set, at(15, 15)).yRange, [-2, 10]);
 });
