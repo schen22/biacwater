@@ -3,8 +3,8 @@ import { LoadState, Units } from "../model/enums.ts";
 import type { SourceId } from "../model/enums.ts";
 import { ForecastTypes } from "../model/forecast-types.ts";
 import type { NumberTypeId } from "../model/forecast-types.ts";
-import { formatTime } from "../model/time.ts";
-import type { SourceStatus } from "../model/types.ts";
+import { dayKeyOf, formatTime } from "../model/time.ts";
+import type { Instant, SourceStatus } from "../model/types.ts";
 import { compassPoints, loadFailed, NO_VALUE, unitWords, words } from "./copy.ts";
 import type { Status } from "./types.ts";
 
@@ -45,15 +45,17 @@ export function spoken(type: NumberTypeId, text: string): string {
   return `${text} ${text === "1" || text === `${MINUS}1` ? one : many}`;
 }
 
-export function formatStatus(source: SourceId, status: SourceStatus): Status {
+export function formatStatus(source: SourceId, status: SourceStatus, now: Instant): Status {
+  // A time that is not on today's (Pacific) date shows the date too.
+  const asOf = (t: Instant): string => `${words.asOf} ${formatTime(t, dayKeyOf(t) === dayKeyOf(now) ? "clock" : "full")}`;
   switch (status.state) {
     case "loading": return { state: LoadState.loading, note: words.loading };
     case "fresh": return { state: LoadState.fresh };
-    case "stale": return { state: LoadState.stale, note: `${words.asOf} ${formatTime(status.fetchedAt, "clock")}` };
+    case "stale": return { state: LoadState.stale, note: asOf(status.fetchedAt) };
     case "error":
       // Data from an earlier load stays on screen, marked stale.
       return status.fetchedAt === undefined
         ? { state: LoadState.error, note: loadFailed[source] }
-        : { state: LoadState.stale, note: `${words.couldntRefresh} · ${words.asOf} ${formatTime(status.fetchedAt, "clock")}` };
+        : { state: LoadState.stale, note: `${words.couldntRefresh} · ${asOf(status.fetchedAt)}` };
   }
 }

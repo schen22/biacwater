@@ -40,19 +40,19 @@ const set: ForecastSet = { forecasts, status: { noaa: fresh, openMeteo: fresh } 
 const state = moveCursor(init(at(15, 15)), at(15, 15));
 
 test("selectors: hero metrics format value, unit, trend, detail and status", () => {
-  const rows = selectHeroMetrics(state, set);
+  const rows = selectHeroMetrics(state, set, at(15, 15));
   assert.deepEqual(rows[0], {
     icon: "wave", status: { state: "fresh" }, trend: "rising",
     sourceUrl: "https://tidesandcurrents.noaa.gov/stationhome.html?id=9414523",
-    text: { label: "Tide", value: "2.9", unit: "\u2009ft", detail: "Next high 7:04 PM · 5.8\u2009ft" },
+    text: { label: "Tide", value: "2.9", unit: "\u2009ft", detail: "Next high 7:04 PM · 5.8\u2009ft", trend: "Rising" },
   });
   assert.deepEqual(rows.map((r) => [r.text.label, r.text.value, r.text.unit]).slice(1), [
     ["Wind", "5", "\u2009kt"], ["Gusts", "7", "\u2009kt"], ["Direction", "E", ""], ["Temperature", "55", "°F"],
     ["Chance of rain", "20", "%"], ["Rain", "0.60", "\u2009in"], ["Sky", "Partly cloudy", ""], ["Daylight", "Day", ""],
   ]);
   assert.equal(rows[8]!.text.detail, "Sunrise 7:23 AM · Sunset 5:00 PM");
-  assert.equal(selectHeroMetrics(state, set), rows, "same inputs, same result");
-  const empty = selectHeroMetrics(state, { ...set, forecasts: {} }, ["tide", "sky"]);
+  assert.equal(selectHeroMetrics(state, set, asInstant(at(15, 15) + 20_000)), rows, "same inputs, same result");
+  const empty = selectHeroMetrics(state, { ...set, forecasts: {} }, at(15, 15), ["tide", "sky"]);
   assert.deepEqual(empty.map((r) => r.text), [
     { label: "Tide", value: "—", unit: "", reason: "No forecast for this time" },
     { label: "Sky", value: "—", unit: "", reason: "No forecast for this time" },
@@ -62,7 +62,7 @@ test("selectors: hero metrics format value, unit, trend, detail and status", () 
   assert.equal(cursor.label, "3:15 PM");
   assert.equal(cursor.isNow, true);
   assert.equal(cursor.max, dayRange(today, 1).end - MINUTE);
-  assert.equal(cursor.ariaValueText, "3:15 PM, tide 2.9 feet, wind 5 knots, direction E");
+  assert.equal(cursor.ariaValueText, "3:15 PM, tide 2.9 feet rising, wind 5 knots, direction E");
   const later = pickDate(state, parseDayKey("2027-01-01")!, at(15, 15));
   assert.equal(selectCursor(later, set, [], at(15, 15)).label, "Fri, Jan 1 · 3:15 PM");
 
@@ -72,18 +72,18 @@ test("selectors: hero metrics format value, unit, trend, detail and status", () 
   });
   const last = selectSelection(pickDate(state, parseDayKey("2027-01-15")!, at(15)), at(15));
   assert.deepEqual([last.label, last.prev, last.next], ["Fri, Jan 15", "2027-01-14", undefined]);
-  assert.deepEqual(selectTideTable(state, set), {
+  assert.deepEqual(selectTideTable(state, set, at(15, 15)), {
     columns: ["Tide", "Time", "Height"], status: { state: "fresh" },
     rows: [["High", "6:28 AM", "8.1\u2009ft"], ["Low", "1:02 PM", "1.2\u2009ft"], ["High", "7:04 PM", "5.8\u2009ft"]],
   });
 });
 
 test("selectors: wind direction shows where it comes from, arrow points downwind", () => {
-  const [row] = selectHeroMetrics(state, set, ["windDirection"]);
+  const [row] = selectHeroMetrics(state, set, at(15, 15), ["windDirection"]);
   assert.equal(row!.text.value, "E");
   assert.equal(row!.rotateDeg, 268);
   const north = { ...set, forecasts: { windDirection: [num("windDirection", at(15, 15), 350)] } };
-  const [wrapped] = selectHeroMetrics(state, north, ["windDirection"]);
+  const [wrapped] = selectHeroMetrics(state, north, at(15, 15), ["windDirection"]);
   assert.deepEqual([wrapped!.text.value, wrapped!.rotateDeg], ["N", 170]);
 });
 
@@ -92,7 +92,7 @@ test("selectors: chart ignores the cursor; marks, night and now are inside the r
   const tide = selectChart("tide", state, set, now);
   assert.equal(selectChart("tide", moveCursor(state, at(9)), set, asInstant(now + 20_000)), tide);
   assert.equal(tide.title, "Tide · ft");
-  assert.deepEqual(tide.series[0]!.points.map((p) => p[0]), [at(15), at(15, 15), at(15, 30), at(24)]);
+  assert.deepEqual(tide.series[0]!.points.map((p) => p[0]), [at(15), at(15, 15), at(15, 30), at(19, 45), at(24)]);
   assert.deepEqual(tide.marks.map((m) => m.label), ["High · 6:28 AM · 8.1\u2009ft", "Low · 1:02 PM · 1.2\u2009ft", "High · 7:04 PM · 5.8\u2009ft"]);
   assert.deepEqual(tide.night, [{ start: at(0), end: at(7, 23) }, { start: at(17), end: at(24) }]);
   assert.deepEqual(tide.yRange, [-2, 10]);
@@ -116,12 +116,12 @@ test("selectors: chart ignores the cursor; marks, night and now are inside the r
   const realWind = selectChart("wind", state, real, now);
   assert.equal(realWind.series[0]!.points.length, 97);
   assert.equal(realWind.night.length, 2);
-  assert.ok(selectHeroMetrics(state, real, ["wind", "temperature", "sky", "daylight"]).every((r) => r.text.value !== "—"));
+  assert.ok(selectHeroMetrics(state, real, now, ["wind", "temperature", "sky", "daylight"]).every((r) => r.text.value !== "—"));
 });
 
 test("selectors: stale, error and loading status notes", () => {
   const notes = (noaa: SourceStatus, openMeteo: SourceStatus) =>
-    selectSources({ forecasts, status: { noaa, openMeteo } }).map((s) => s.status);
+    selectSources({ forecasts, status: { noaa, openMeteo } }, at(15, 15)).map((s) => s.status);
   assert.deepEqual(notes({ state: "loading" }, { state: "stale", fetchedAt: at(7, 42) }), [
     { state: "loading", note: "Loading…" }, { state: "stale", note: "as of 7:42 AM" },
   ]);
@@ -129,18 +129,18 @@ test("selectors: stale, error and loading status notes", () => {
     { state: "error", note: "Couldn't load tides" }, { state: "error", note: "Couldn't load forecast" },
   ]);
   const kept: ForecastSet = { forecasts, status: { noaa: { state: "error", error: "timeout", fetchedAt: at(7, 42) }, openMeteo: fresh } };
-  const [row] = selectHeroMetrics(state, kept, ["tide"]);
+  const [row] = selectHeroMetrics(state, kept, at(15, 15), ["tide"]);
   assert.equal(row!.text.value, "2.9");
   assert.deepEqual(row!.status, { state: "stale", note: "Couldn't refresh · as of 7:42 AM" });
-  assert.deepEqual(selectTideTable(state, kept).status, row!.status);
+  assert.deepEqual(selectTideTable(state, kept, at(15, 15)).status, row!.status);
 });
 
 test("selectors: hero containers with different metrics keep their own cached result", () => {
   const tideIds = ["tide"] as const;
   const windIds = ["wind", "windGust"] as const;
-  const first = selectHeroMetrics(state, set, tideIds);
-  selectHeroMetrics(state, set, windIds);
-  assert.equal(selectHeroMetrics(state, set, tideIds), first);
+  const first = selectHeroMetrics(state, set, at(15, 15), tideIds);
+  selectHeroMetrics(state, set, at(15, 15), windIds);
+  assert.equal(selectHeroMetrics(state, set, at(15, 15), tideIds), first);
 });
 
 test('selectors: empty range says "No forecast for this date"', () => {
@@ -150,9 +150,58 @@ test('selectors: empty range says "No forecast for this date"', () => {
   for (const id of ["tide", "wind", "temperature", "precipitation"] as const) {
     assert.deepEqual(selectChart(id, far, set, now).status, none, id);
   }
-  assert.deepEqual(selectTideTable(far, set).status, none);
+  assert.deepEqual(selectTideTable(far, set, at(15, 15)).status, none);
   assert.deepEqual(selectChart("tide", state, set, now).status, { state: "fresh" });
   // A source that isn't fresh keeps its own note.
   const stale: ForecastSet = { forecasts, status: { noaa: { state: "stale", fetchedAt: at(7, 42) }, openMeteo: fresh } };
-  assert.equal(selectTideTable(far, stale).status.note, "as of 7:42 AM");
+  assert.equal(selectTideTable(far, stale, at(15, 15)).status.note, "as of 7:42 AM");
+});
+
+test("selectors: stale note carries the date when not today", () => {
+  const fetched: SourceStatus = { state: "stale", fetchedAt: at(-8, 12) };
+  const old: ForecastSet = { forecasts, status: { noaa: fetched, openMeteo: { state: "error", error: "offline", fetchedAt: at(-8, 12) } } };
+  assert.deepEqual(selectSources(old, at(15, 15)).map((s) => s.status.note), [
+    "as of Wed, Dec 30 · 4:12 PM", "Couldn't refresh · as of Wed, Dec 30 · 4:12 PM",
+  ]);
+  // The same data read on the day it was fetched shows the clock alone.
+  assert.equal(selectSources(old, at(-7))[0]!.status.note, "as of 4:12 PM");
+  assert.equal(selectTideTable(state, old, at(15, 15)).status.note, "as of Wed, Dec 30 · 4:12 PM");
+  assert.equal(selectChart("tide", state, old, at(15, 15)).status.note, "as of Wed, Dec 30 · 4:12 PM");
+  assert.equal(selectHeroMetrics(state, old, at(15, 15), ["tide"])[0]!.status.note, "as of Wed, Dec 30 · 4:12 PM");
+  assert.equal(selectCursor(state, old, ["tide"], at(15, 15)).rows[0]!.status.note, "as of Wed, Dec 30 · 4:12 PM");
+});
+
+test("selectors: chart never draws across a gap; ticks every 3 wall-clock hours", () => {
+  const points = (...times: Instant[]) => {
+    const data: ForecastSet = { ...set, forecasts: { temperature: times.map((t) => num("temperature", t, 55)) } };
+    return selectChart("temperature", state, data, at(15, 15)).series[0]!.points;
+  };
+  // Two hours apart is still a line; more is a break at the midpoint.
+  assert.deepEqual(points(at(9), at(11), at(14)), [[at(9), 55], [at(11), 55], [at(12, 30), null], [at(14), 55]]);
+  // The reading past the end closes the line only within an hour of it.
+  assert.deepEqual(points(at(23), at(25)), [[at(23), 55], [at(25), 55]]);
+  assert.deepEqual(points(at(23), at(25, 1)), [[at(23), 55]]);
+
+  const ticks = (day: string) =>
+    selectChart("tide", pickDate(state, parseDayKey(day)!, at(15, 15)), set, at(15, 15)).ticks;
+  const labels = ["12a", "3a", "6a", "9a", "12p", "3p", "6p", "9p"];
+  assert.deepEqual(ticks("2026-12-31"), labels.map((label, i) => ({ t: at(3 * i), label })));
+  // DST: the 23 h and 25 h days keep the same labels, an hour nearer or further from midnight.
+  for (const [day, shift] of [["2027-03-14", -1], ["2027-11-07", 1]] as const) {
+    const now = dayRange(parseDayKey(day)!, 1).start;
+    const found = selectChart("tide", init(now), set, now).ticks;
+    assert.deepEqual(found.map((t) => t.label), labels, day);
+    assert.deepEqual(found.map((t) => (t.t - now) / (60 * MINUTE)), [0, 3, 6, 9, 12, 15, 18, 21].map((h) => h && h + shift), day);
+  }
+});
+
+test("selectors: trend has words and is spoken", () => {
+  const spokenTide = (values: [number, number]) => {
+    const data: ForecastSet = { ...set, forecasts: { tide: [num("tide", at(15, 15), values[0]), num("tide", at(15, 30), values[1])] } };
+    const cursor = selectCursor(state, data, ["tide"], at(15, 15));
+    return [cursor.rows[0]!.text.trend, cursor.ariaValueText];
+  };
+  assert.deepEqual(spokenTide([2.9, 3.3]), ["Rising", "3:15 PM, tide 2.9 feet rising"]);
+  assert.deepEqual(spokenTide([2.9, 2.5]), ["Falling", "3:15 PM, tide 2.9 feet falling"]);
+  assert.deepEqual(spokenTide([2.9, 2.9]), ["Steady", "3:15 PM, tide 2.9 feet steady"]);
 });

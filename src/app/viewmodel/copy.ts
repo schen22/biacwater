@@ -1,5 +1,5 @@
 // All wording on screen (docs/system-design.md §5.2).
-import type { Daylight, Sky, SourceId, UnitId } from "../model/enums.ts";
+import type { Daylight, Sky, SourceId, Trend, UnitId } from "../model/enums.ts";
 import type { HeroMetricId, ChartId } from "../model/presentation.ts";
 
 export const NO_VALUE = "—";
@@ -15,6 +15,8 @@ export const skyWords: Record<Sky, string> = {
 };
 
 export const daylightWords: Record<Daylight, string> = { day: "Day", night: "Night" };
+
+export const trendWords: Record<Trend, string> = { rising: "Rising", falling: "Falling", steady: "Steady" };
 
 export const compassPoints = [
   "N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW",

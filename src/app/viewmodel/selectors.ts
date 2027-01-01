@@ -5,15 +5,20 @@ import { ForecastTypes, isNumberType } from "../model/forecast-types.ts";
 import { categoryAt, forecastsIn, nextOf, trendAt, valueAt } from "../model/lookup.ts";
 import { Charts, HeroMetrics, heroMetricIds } from "../model/presentation.ts";
 import type { ChartDef, ChartId, HeroMetricDef, HeroMetricId } from "../model/presentation.ts";
-import { asInstant, dayKeyOf, dayRange, formatTime, MINUTE, toMinute } from "../model/time.ts";
+import { asInstant, dayKeyOf, dayRange, formatTime, hourOf, MINUTE, toMinute } from "../model/time.ts";
 import type { CategoryForecast, DayKey, ForecastSet, Instant, NumberForecast, Selection, TimeRange } from "../model/types.ts";
-import { chartTitles, daylightWords, metricLabels, NO_VALUE, skyWords, tideColumns, tideWords, words } from "./copy.ts";
+import { chartTitles, daylightWords, metricLabels, NO_VALUE, skyWords, tideColumns, tideWords, trendWords, words } from "./copy.ts";
 import { compassName, downwind, formatNumber, formatStatus, spoken, unitSuffix, unitSymbol, withUnit } from "./format.ts";
 import type { AppState, ChartVM, CursorVM, HeroMetricVM, SelectionVM, SourceVM, Status, TableVM } from "./types.ts";
 
 /** Today and the 15 days after it: as far as the forecast goes. */
 export const AVAILABLE_DAYS = 16;
 const ARROW_EVERY = 180 * MINUTE;
+const TICK_HOURS = 3;
+/** The longest native step: how far past the range a line's closing reading may be. */
+const MAX_STEP = 60 * MINUTE;
+/** Readings further apart than this are a gap in the data. */
+const MAX_GAP = 120 * MINUTE;
 
 /** Remembers the last call: the same arguments (by identity) return the same result. */
 function lastCall<A extends unknown[], R>(fn: (...args: A) => R): (...args: A) => R {
@@ -48,11 +53,11 @@ const selectionVM = lastCall((selection: Selection, today: DayKey): SelectionVM 
 
 export const selectSelection = (state: AppState, now: Instant): SelectionVM => selectionVM(state.selection, dayKeyOf(now));
 
-const statusOf = (set: ForecastSet, source: SourceId): Status => formatStatus(source, set.status[source]);
+const statusOf = (set: ForecastSet, source: SourceId, now: Instant): Status => formatStatus(source, set.status[source], now);
 
 /** The source's status, noting when it is fresh yet has no reading for the selected dates. */
-function rangeStatus(set: ForecastSet, source: SourceId, readings: readonly NumberForecast[]): Status {
-  const status = statusOf(set, source);
+function rangeStatus(set: ForecastSet, source: SourceId, readings: readonly NumberForecast[], now: Instant): Status {
+  const status = statusOf(set, source, now);
   if (status.state !== LoadState.fresh || readings.some((f) => f.value !== null)) return status;
   return { ...status, note: words.noForecastDate };
 }
@@ -76,12 +81,12 @@ function sunTimes(set: ForecastSet, t: Instant): string | undefined {
   return parts.length ? parts.join(" · ") : undefined;
 }
 
-function heroMetric(set: ForecastSet, id: HeroMetricId, t: Instant): HeroMetricVM {
+function heroMetric(set: ForecastSet, id: HeroMetricId, t: Instant, now: Instant): HeroMetricVM {
   const def: HeroMetricDef = HeroMetrics[id];
   const type = ForecastTypes[id];
   const label = metricLabels[id];
   const detail = def.detail === "nextTide" ? nextTide(set, t) : def.detail === "sunTimes" ? sunTimes(set, t) : undefined;
-  const base = { icon: def.icon, status: statusOf(set, type.source), sourceUrl: Sources[type.source].url };
+  const base = { icon: def.icon, status: statusOf(set, type.source, now), sourceUrl: Sources[type.source].url };
   const extra = detail === undefined ? {} : { detail };
 
   if (!isNumberType(id)) {
@@ -98,20 +103,21 @@ function heroMetric(set: ForecastSet, id: HeroMetricId, t: Instant): HeroMetricV
   const trend = def.trend ? trendAt(set, id, t) : null;
   const value = formatNumber(id, number);
   const unit = number === null ? "" : unitSuffix(id);
-  return { ...base, text: { label, value, unit, ...missing(value), ...extra }, ...(trend && { trend }) };
+  const text = { label, value, unit, ...missing(value), ...extra };
+  return { ...base, text: { ...text, ...(trend && { trend: trendWords[trend] }) }, ...(trend && { trend }) };
 }
 
-const heroMetrics = (set: ForecastSet, ids: readonly HeroMetricId[], t: Instant): HeroMetricVM[] =>
-  ids.map((id) => heroMetric(set, id, t));
+const heroMetrics = (set: ForecastSet, ids: readonly HeroMetricId[], t: Instant, now: Instant): HeroMetricVM[] =>
+  ids.map((id) => heroMetric(set, id, t, now));
 
 // One cache per id list, so containers showing different metrics don't evict each other.
 // Callers pass constant arrays (a fresh literal per call would miss every time).
 const heroCaches = new WeakMap<readonly HeroMetricId[], typeof heroMetrics>();
 
-export function selectHeroMetrics(state: AppState, set: ForecastSet, ids: readonly HeroMetricId[] = heroMetricIds): HeroMetricVM[] {
+export function selectHeroMetrics(state: AppState, set: ForecastSet, now: Instant, ids: readonly HeroMetricId[] = heroMetricIds): HeroMetricVM[] {
   let cached = heroCaches.get(ids);
   if (!cached) heroCaches.set(ids, (cached = lastCall(heroMetrics)));
-  return cached(set, ids, state.cursor);
+  return cached(set, ids, state.cursor, toMinute(now));
 }
 
 /** "tide 2.9 feet": unit words, not symbols, for screen readers. */
@@ -119,7 +125,8 @@ function spokenRow(id: HeroMetricId, row: HeroMetricVM): string {
   const value = isNumberType(id) && !("show" in ForecastTypes[id])
     ? spoken(id, row.text.value)
     : row.text.value === NO_VALUE ? words.noData : row.text.value;
-  return `${row.text.label.toLowerCase()} ${value}`;
+  const trend = row.text.trend ? ` ${row.text.trend.toLowerCase()}` : "";
+  return `${row.text.label.toLowerCase()} ${value}${trend}`;
 }
 
 const cursorVM = lastCall((state: AppState, set: ForecastSet, rowIds: readonly HeroMetricId[], nowMinute: Instant): CursorVM => {
@@ -127,7 +134,7 @@ const cursorVM = lastCall((state: AppState, set: ForecastSet, rowIds: readonly H
   const { start, end } = selectTimeRange(state);
   const label = formatTime(t, dayKeyOf(t) === dayKeyOf(nowMinute) ? "clock" : "full");
   // Not the memoised hero list: the two would evict each other on every drag step.
-  const rows = heroMetrics(set, rowIds, t);
+  const rows = heroMetrics(set, rowIds, t, nowMinute);
   return {
     t, label, rows,
     isNow: t === nowMinute,
@@ -158,6 +165,24 @@ function nightSpans(set: ForecastSet, { start, end }: TimeRange): TimeRange[] {
   return spans;
 }
 
+/** Chart points, with a null wherever readings are too far apart, so no line crosses the gap. */
+function gapped(readings: readonly NumberForecast[]): [Instant, number | null][] {
+  return readings.flatMap((f, i) => {
+    const prev = readings[i - 1];
+    const point: [Instant, number | null] = [f.time, f.value];
+    return prev && f.time - prev.time > MAX_GAP ? [[asInstant((prev.time + f.time) / 2), null], point] : [point];
+  });
+}
+
+/** Stepping by the hour, not by three, keeps ticks on the wall clock across DST changes. */
+function ticksIn({ start, end }: TimeRange): { t: Instant; label: string }[] {
+  const ticks: { t: Instant; label: string }[] = [];
+  for (let t = start; t < end; t = asInstant(t + 60 * MINUTE)) {
+    if (hourOf(t) % TICK_HOURS === 0) ticks.push({ t, label: formatTime(t, "tick") });
+  }
+  return ticks;
+}
+
 function buildChart(id: ChartId, set: ForecastSet, start: Instant, end: Instant, nowMinute: Instant): ChartVM {
   const def: ChartDef = Charts[id];
   const timeRange = { start, end };
@@ -167,8 +192,8 @@ function buildChart(id: ChartId, set: ForecastSet, start: Instant, end: Instant,
   const series = def.series.map(({ type, style, color }) => {
     // One reading past the end, so lines reach the right edge.
     const after = numbersIn(set, type, { start: end, end: asInstant(Number.MAX_SAFE_INTEGER) })[0];
-    const readings = [...numbersIn(set, type, timeRange), ...(after ? [after] : [])];
-    return { type, style, color, points: readings.map((f): [Instant, number | null] => [f.time, f.value]) };
+    const closing = after && after.time - end <= MAX_STEP ? [after] : [];
+    return { type, style, color, points: gapped([...numbersIn(set, type, timeRange), ...closing]) };
   });
 
   const marks = (def.marks ?? [])
@@ -198,12 +223,13 @@ function buildChart(id: ChartId, set: ForecastSet, start: Instant, end: Instant,
 
   return {
     id, timeRange, series, marks,
+    ticks: ticksIn(timeRange),
     title: `${chartTitles[id]} · ${unitSymbol(main)}`,
     ...(arrows && { arrows }),
     night: def.night ? nightSpans(set, timeRange) : [],
     yRange: [low, high],
     ...(nowMinute >= start && nowMinute < end && { now: nowMinute }),
-    status: rangeStatus(set, source, numbersIn(set, main, timeRange)),
+    status: rangeStatus(set, source, numbersIn(set, main, timeRange), nowMinute),
     sourceUrl: Sources[source].url,
   };
 }
@@ -222,20 +248,22 @@ export function selectChart(id: ChartId, state: AppState, set: ForecastSet, now:
   return charts[id](id, set, start, end, toMinute(now));
 }
 
-const tideTable = lastCall((set: ForecastSet, start: Instant, end: Instant): TableVM => {
+const tideTable = lastCall((set: ForecastSet, start: Instant, end: Instant, nowMinute: Instant): TableVM => {
   const readings = (["highTide", "lowTide"] as const).flatMap((type) => numbersIn(set, type, { start, end }));
   const rows = readings
     .map((f) => ({ f, name: f.type === "highTide" ? tideWords.highTide : tideWords.lowTide }))
     .sort((a, b) => a.f.time - b.f.time)
     .map(({ f, name }) => [name, formatTime(f.time, "clock"), withUnit(f.type, f.value)]);
-  return { columns: [...tideColumns], rows, status: rangeStatus(set, ForecastTypes.highTide.source, readings) };
+  return { columns: [...tideColumns], rows, status: rangeStatus(set, ForecastTypes.highTide.source, readings, nowMinute) };
 });
 
-export function selectTideTable(state: AppState, set: ForecastSet): TableVM {
+export function selectTideTable(state: AppState, set: ForecastSet, now: Instant): TableVM {
   const { start, end } = selectTimeRange(state);
-  return tideTable(set, start, end);
+  return tideTable(set, start, end, toMinute(now));
 }
 
-export const selectSources = lastCall((set: ForecastSet): SourceVM[] =>
-  (Object.keys(Sources) as SourceId[]).map((id) => ({ id, ...Sources[id], status: statusOf(set, id) })),
+const sources = lastCall((set: ForecastSet, nowMinute: Instant): SourceVM[] =>
+  (Object.keys(Sources) as SourceId[]).map((id) => ({ id, ...Sources[id], status: statusOf(set, id, nowMinute) })),
 );
+
+export const selectSources = (set: ForecastSet, now: Instant): SourceVM[] => sources(set, toMinute(now));

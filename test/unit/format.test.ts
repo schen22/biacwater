@@ -25,7 +25,8 @@ test("format: null is a bare dash with a reason", () => {
     forecasts: {},
     status: { noaa: { state: "loading" }, openMeteo: { state: "loading" } },
   };
-  const rows = selectHeroMetrics(init(asInstant(Date.UTC(2026, 11, 31, 20))), set);
+  const now = asInstant(Date.UTC(2026, 11, 31, 20));
+  const rows = selectHeroMetrics(init(now), set, now);
   for (const { text } of rows) {
     assert.deepEqual([text.value, text.unit, text.reason], ["—", "", "No forecast for this time"], text.label);
   }

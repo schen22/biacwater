@@ -27,6 +27,8 @@ export interface HeroMetricVM {
     readonly detail?: string;
     /** Why the value is "—", for hover and focus. */
     readonly reason?: string;
+    /** The trend in words: "Rising". */
+    readonly trend?: string;
   };
   readonly trend?: Trend;
   readonly icon: IconId;
@@ -59,6 +61,8 @@ export interface ChartVM {
   readonly timeRange: TimeRange;
   readonly title: string;
   readonly series: ChartSeriesVM[];
+  /** x-axis ticks: every 3 Pacific wall-clock hours. */
+  readonly ticks: { readonly t: Instant; readonly label: string }[];
   readonly marks: { readonly t: Instant; readonly value: number; readonly label: string }[];
   readonly arrows?: { readonly t: Instant; readonly rotateDeg: number }[];
   readonly night: TimeRange[];
