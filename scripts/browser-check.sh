@@ -1,6 +1,6 @@
 #!/bin/sh
 # Loads the built home page in headless Chrome (inside the sandbox, with a throwaway profile; never
-# the owner's profile or tabs) and checks the app ran: date bar filled, six hero metrics rendered,
+# the owner's profile or tabs) and checks the app ran: date bar filled, hero metrics and both charts rendered,
 # no "undefined"/"NaN", no uncaught error in the console. Prints one line.
 # Usage: scripts/browser-check.sh <built site dir>
 site=${1:?built site dir}
@@ -21,8 +21,10 @@ grep -q 'data-slot="label"[^>]*>[^<][^<]*</p>' "$tmp/dom.html" || bad="$bad date
 metrics=$(grep -o 'class="hero-metric' "$tmp/dom.html" | wc -l | tr -d ' ')
 [ "$metrics" -ge 6 ] || bad="$bad hero-metrics=$metrics"
 grep -qE '>[^<]*(undefined|NaN)[^<]*<' "$tmp/dom.html" && bad="$bad undefined-or-NaN"
+canvases=$(grep -o '<canvas' "$tmp/dom.html" | wc -l | tr -d ' ')
+[ "$canvases" -ge 2 ] || bad="$bad charts=$canvases"
 errors=$(grep -E 'CONSOLE.*(Uncaught|Error)' "$tmp/chrome.log" | head -2)
 [ -z "$errors" ] || bad="$bad console-error"
-if [ -z "$bad" ]; then echo "browser: ok ($metrics hero metrics)"; exit 0; fi
+if [ -z "$bad" ]; then echo "browser: ok ($metrics hero metrics, $canvases charts)"; exit 0; fi
 echo "browser: FAILED$bad"; [ -n "$errors" ] && echo "$errors" | cut -c1-200
 exit 1
