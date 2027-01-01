@@ -4,6 +4,7 @@ import { ForecastTypes, isNumberType } from "../../model/forecast-types.ts";
 import type { TypesFrom } from "../../model/forecast-types.ts";
 import { fromUnixSeconds } from "../../model/time.ts";
 import type { Forecast, Provider } from "../../model/types.ts";
+import type { UnitId } from "../../model/enums.ts";
 
 type GroupId = "minutely_15" | "hourly" | "daily";
 
@@ -56,6 +57,14 @@ function arrayAt(value: unknown, name: string): readonly unknown[] {
 
 const isNumber = (v: unknown): v is number => Number.isFinite(v);
 
+/** How Open-Meteo spells each unit in its `*_units` block; a mismatch means the request was ignored. */
+const apiUnit = { knots: "kn", degrees: "°", fahrenheit: "°F", percent: "%", inches: "inch" } as const satisfies Partial<Record<UnitId, string>>;
+
+function checkUnit(root: Record<string, unknown>, group: GroupId, field: string, expected: string): void {
+  const got = objectAt(root[`${group}_units`], `${group}_units`)[field];
+  if (got !== expected) throw new Error(`parse: ${group}.${field} is in ${String(got)}, expected ${expected}`);
+}
+
 /** One group of the answer: its times, and its value arrays checked against them. */
 function readGroup(root: Record<string, unknown>, group: GroupId) {
   const object = objectAt(root[group], group);
@@ -84,6 +93,7 @@ export function parseOpenMeteo(raw: unknown): Forecast[] {
     if (type === "daylight") {
       // The values are themselves times: each sunrise starts the day, each sunset the night.
       for (const name of names) {
+        checkUnit(root, group, name, "unixtime");
         const value = name === "sunrise" ? Daylight.day : Daylight.night;
         for (const seconds of values(name)) {
           if (seconds !== null) out.push({ type, time: fromUnixSeconds(seconds), value, source });
@@ -92,6 +102,7 @@ export function parseOpenMeteo(raw: unknown): Forecast[] {
       continue;
     }
     const list = values(names[0]);
+    if (isNumberType(type)) checkUnit(root, group, names[0], apiUnit[ForecastTypes[type].unit as keyof typeof apiUnit]);
     time.forEach((seconds, i) => {
       const at = fromUnixSeconds(seconds);
       const value = list[i] as number | null; // same length as time, checked above

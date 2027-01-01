@@ -79,3 +79,9 @@ test("open-meteo: load passes the signal to fetch, parses, and reports http erro
   status = 429;
   await assert.rejects(openMeteoProvider.load(timeRange, signal), /^Error: http: 429$/);
 });
+
+test("open-meteo: a unit other than the one requested throws", () => {
+  const raw = JSON.parse(readFileSync(new URL("../fixtures/open-meteo-2026-12-31.json", import.meta.url), "utf8"));
+  raw.minutely_15_units.wind_speed_10m = "km/h";
+  assert.throws(() => parseOpenMeteo(raw), /parse: minutely_15.wind_speed_10m is in km\/h/);
+});
