@@ -318,7 +318,8 @@ forecastsIn(set, type, timeRange): readonly Forecast[]           // for charts a
 | `hold` | the last reading at or before `t` (needs only that one). Before the first reading, `daylight` takes the opposite of its first value (night before the first sunrise) | daylight |
 | `none` | only exact readings; never filled in | highTide, lowTide |
 
-For `line`, `shortestTurn` and `hourEnding`, no reading on a needed side, or a `null` one, gives `null`, shown as "—". Open-Meteo's docs (checked
+For `line`, `shortestTurn` and `hourEnding`, no reading on a needed side, a `null` one, or neighbours more than
+`MAX_GAP` (2 h) apart gives `null`, shown as "—". Open-Meteo's docs (checked
 2026-12-31): precipitation and its probability are "preceding hour"; `weather_code` is the preceding
 hour for rain codes and instant for cloud and fog, so `hourEnding` can show fog up to an hour late.
 `wind_gusts_10m` is the preceding 15-minute maximum.
@@ -462,7 +463,9 @@ view doesn't mark the view's tide as `error`.
 |---|---|---|
 | Open-Meteo slower than 5 s | `error: timeout` (or `stale` if cached) | Weather metrics: "Couldn't load forecast" + Retry + source link |
 | Open-Meteo returns unexpected JSON | `error: parse` | Same |
-| Tide file 404 (past the build's year) | tide `error` | "No forecast for this date" |
+| Tide file 404 or unreadable | tide `error` | Tide metrics: "Couldn't load tides" + Retry + source link |
+| Source loaded, no readings in the range | `fresh` or `stale` | "No forecast for this date" (with "· as of …" when stale) |
+| Readings more than 2 h apart (`MAX_GAP`) | unchanged | "—" + "No forecast for this time"; the chart breaks its line |
 | Offline, cache within 24 h | `stale` | Numbers + "as of 7:42 AM" |
 | `localStorage` full or blocked | cache skipped | Nothing; the page works without it |
 
