@@ -10,6 +10,7 @@ export function slots(vm: ChartVM): Slots {
   return {
     chart: { attrs: { "data-state": vm.status.state } },
     title: { text: vm.title },
+    summary: { text: vm.summary ?? "" },
     ...statusSlots(vm.status, source),
   };
 }

@@ -8,6 +8,7 @@ import { createWeatherService } from "./service/weather-service.ts";
 import * as cursorInput from "./view/cursor.ts";
 import * as dataTable from "./view/data-table.ts";
 import * as dateBar from "./view/date-bar.ts";
+import * as daySummary from "./view/day-summary.ts";
 import * as heroMetric from "./view/hero-metric.ts";
 import { fillSlots } from "./view/dom.ts";
 import * as hoverCard from "./view/hover-card.ts";
@@ -16,7 +17,7 @@ import * as statusNote from "./view/status-note.ts";
 import * as timeChart from "./view/time-chart.ts";
 import { goNow, init, keyStep, moveCursor, pickDate, tick } from "./viewmodel/actions.ts";
 import { words } from "./viewmodel/copy.ts";
-import { selectAvailable, selectChart, selectCursor, selectHeroMetrics, selectSelection, selectSources, selectTideTable, selectTimeRange } from "./viewmodel/selectors.ts";
+import { selectAvailable, selectChart, selectCursor, selectDaySummary, selectHeroMetrics, selectSelection, selectSources, selectTideTable, selectTimeRange } from "./viewmodel/selectors.ts";
 import { createStore } from "./viewmodel/store.ts";
 
 const now = () => asInstant(Date.now());
@@ -42,6 +43,7 @@ function start(root: Element): void {
   const store = createStore(init(now()));
   const bar = find("#date-bar");
   const table = find("#tide-table");
+  const day = find("#day-summary");
   const list = find("#source-list");
   const template = find<HTMLTemplateElement>("#hero-metric");
   const hero = heroMetric.mount(find(".hero-list"), template);
@@ -91,6 +93,7 @@ function start(root: Element): void {
     const set = service.current();
     const t = now();
     dateBar.fill(bar, selectSelection(state, t), state.followNow);
+    daySummary.fill(day, selectDaySummary(state, set, t), Sources.openMeteo);
     hero.render(selectHeroMetrics(state, set, t, hero.ids));
     dataTable.fill(table, selectTideTable(state, set, t), Sources.noaa);
     sourceList.fill(list, selectSources(set, t));

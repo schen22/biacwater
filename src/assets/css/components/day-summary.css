@@ -1,0 +1,20 @@
+/* DaySummary (docs/design-system.md §12): label-over-value pairs in a wrapping row. */
+.day-summary { gap: var(--space-xs); }
+
+.day-summary dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-s) var(--space-m);
+  margin: 0;
+}
+
+.day-summary dt {
+  font-size: var(--text-s);
+  color: var(--muted);
+}
+
+.day-summary dd {
+  margin: 0;
+  font-size: var(--text-l);
+  font-variant-numeric: tabular-nums;
+}

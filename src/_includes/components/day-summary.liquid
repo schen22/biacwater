@@ -1,0 +1,12 @@
+{%- comment %} DaySummary (docs/design-system.md §12): the selected day's figures, filled by view/day-summary.ts. {% endcomment -%}
+<section class="card card-wide day-summary" id="day-summary" aria-label="Day summary" data-slot="day">
+  <dl>
+    {%- for i in (0..5) %}
+    <div>
+      <dt data-slot="label{{ i }}"></dt>
+      <dd class="num" data-slot="value{{ i }}">—</dd>
+    </div>
+    {%- endfor %}
+  </dl>
+  {% include "components/status-note.liquid" %}
+</section>

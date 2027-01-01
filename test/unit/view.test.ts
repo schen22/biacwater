@@ -3,7 +3,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import * as cursorInput from "../../src/app/view/cursor.ts";
+import { Sources } from "../../src/app/model/enums.ts";
 import * as dataTable from "../../src/app/view/data-table.ts";
+import * as daySummary from "../../src/app/view/day-summary.ts";
 import * as dateBar from "../../src/app/view/date-bar.ts";
 import * as fixtures from "../../src/app/view/fixtures.ts";
 import * as heroMetric from "../../src/app/view/hero-metric.ts";
@@ -73,4 +75,14 @@ test("view: the hover card flips left of the cursor near the right edge", () => 
   // No room on either side: toward the roomier one, inside the chart.
   assert.equal(hoverCard.placeCard(100, 192, 270), 78);
   assert.equal(hoverCard.placeCard(200, 192, 270), 0);
+});
+
+test("view: day summary slots render every state without NaN/undefined", () => {
+  for (const [state, vm] of Object.entries(fixtures.daySummary)) {
+    const out = daySummary.slots(vm, Sources.openMeteo);
+    const text = Object.values(out).flatMap((s) => [s.text, ...Object.values(s.attrs ?? {})]).join("|");
+    assert.doesNotMatch(text, /NaN|undefined/, state);
+    assert.deepEqual(vm.items.map((_, i) => out[`value${i}`]!.text), vm.items.map((item) => item.value), state);
+    assert.equal(out["retry"]!.hidden, state !== "error", state);
+  }
 });

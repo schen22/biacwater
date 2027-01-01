@@ -6,6 +6,7 @@ layout: base.liquid
 <div id="conditions">
   {% include "components/date-bar.liquid" %}
   <div class="cards">
+    {% include "components/day-summary.liquid" %}
     <section class="card card-wide" aria-label="Conditions">
       <p class="summary-time num" data-slot="time"></p>
       <div class="hero-list" data-ids="tide,wind,windGust,temperature,sky,precipitationChance,precipitationAmount"></div>

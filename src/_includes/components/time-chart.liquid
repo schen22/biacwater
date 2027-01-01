@@ -10,5 +10,8 @@
   </ul>
   {%- endif %}
   <div class="time-chart-plot" aria-hidden="true"></div>
+  {%- if chart != "tide" %}
+  <p class="chart-summary num" data-slot="summary"></p>
+  {%- endif %}
   {% include "components/status-note.liquid" %}
 </figure>

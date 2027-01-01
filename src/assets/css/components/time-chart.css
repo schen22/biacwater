@@ -8,6 +8,14 @@
 
 .time-chart .status-note p { margin: 0; }
 
+/* The day's figures. Keeps its line while empty, so nothing jumps when data lands. */
+.chart-summary {
+  margin: 0;
+  min-block-size: 1.5em;
+  font-size: var(--text-s);
+  color: var(--muted);
+}
+
 /* Fixed height, so nothing jumps when data lands. */
 .time-chart-plot {
   position: relative;

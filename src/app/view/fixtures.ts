@@ -1,7 +1,7 @@
 // Every component in every state (docs/design-system.md § Checks 1); the compiler wants them all.
 import { LoadState, Sources } from "../model/enums.ts";
-import { loadFailed, metricLabels, NO_VALUE, tideColumns, words } from "../viewmodel/copy.ts";
-import type { ChartVM, CursorVM, HeroMetricVM, SelectionVM, SourceVM, Status, TableVM } from "../viewmodel/types.ts";
+import { dayLabels, loadFailed, metricLabels, NO_VALUE, tideColumns, words } from "../viewmodel/copy.ts";
+import type { ChartVM, CursorVM, DaySummaryVM, HeroMetricVM, SelectionVM, SourceVM, Status, TableVM } from "../viewmodel/types.ts";
 
 export type FixtureState = LoadState | "missing";
 
@@ -38,6 +38,18 @@ export const dataTable: Record<FixtureState, TableVM> = {
   missing: table(statusNote.missing, []),
 };
 
+const dayItems = (values: readonly string[]): DaySummaryVM["items"] =>
+  Object.values(dayLabels).map((label, i) => ({ label, value: values[i] ?? NO_VALUE }));
+const dayValues = ["0.24\u2009in", "55°F / 46°F", "Rain", "2–9\u2009kt", "to 19\u2009kt", "55–80%"];
+
+export const daySummary: Record<FixtureState, DaySummaryVM> = {
+  loading: { status: statusNote.loading, items: dayItems([]) },
+  fresh: { status: statusNote.fresh, items: dayItems(dayValues) },
+  stale: { status: statusNote.stale, items: dayItems(dayValues) },
+  error: { status: statusNote.error, items: dayItems([]) },
+  missing: { status: statusNote.missing, items: dayItems([]) },
+};
+
 const sources = (status: Status): SourceVM[] => [
   { id: "noaa", ...Sources.noaa, status },
   { id: "openMeteo", ...Sources.openMeteo, status },
@@ -69,6 +81,7 @@ const HOUR = 3_600_000;
 const chart = (status: Status, series: ChartVM["series"]): ChartVM => ({
   id: "wind", title: "Wind & gusts · kt", timeRange: { start: at(0), end: at(24 * HOUR) }, series,
   ticks: [{ t: at(0), label: "12a" }], marks: [], night: [], yRange: [0, 30], status, sourceUrl: Sources.openMeteo.url,
+  ...(series.length > 0 && { summary: "8–12\u2009kt · gusts to 18\u2009kt" }),
 });
 const windSeries: ChartVM["series"] = [
   { type: "wind", style: "bars", color: "wind", points: [[at(0), 8], [at(HOUR), null], [at(2 * HOUR), 12]] },
