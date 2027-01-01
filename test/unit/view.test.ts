@@ -1,6 +1,7 @@
 // What the views put in their slots (docs/system-design.md §6; docs/design-system.md §4).
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
 import * as dataTable from "../../src/app/view/data-table.ts";
 import * as dateBar from "../../src/app/view/date-bar.ts";
 import * as fixtures from "../../src/app/view/fixtures.ts";
@@ -40,4 +41,19 @@ test("view: a table without rows keeps placeholder rows", () => {
   const missing = dataTable.slots(fixtures.dataTable.missing);
   assert.equal(missing["r0c0"]!.text, "—");
   assert.equal(missing["r1c0"], undefined);
+});
+
+test("view: the page includes every component", () => {
+  const read = (path: string) => readFileSync(new URL(`../../src/${path}`, import.meta.url), "utf8");
+  const included = new Set<string>();
+  const visit = (source: string) => {
+    for (const [, path] of source.matchAll(/\{% include "([^"]+)" %\}/g)) {
+      included.add(path!);
+      visit(read(`_includes/${path}`));
+    }
+  };
+  visit(read("index.liquid"));
+  for (const file of readdirSync(new URL("../../src/_includes/components/", import.meta.url))) {
+    assert.ok(included.has(`components/${file}`), file);
+  }
 });

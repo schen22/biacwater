@@ -1,7 +1,7 @@
 /* HeroMetric and its containers (docs/design-system.md §2–§4). */
 .hero-list {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
   gap: var(--space-m) var(--space-s);
 }
 

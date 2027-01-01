@@ -1,5 +1,28 @@
 ---
 layout: base.liquid
 ---
-<h1>{{ site.title }}</h1>
-<p>{{ site.description }}</p>
+{% include "icons.liquid" %}
+<h1 class="visually-hidden">{{ site.title }}: {{ site.description }}</h1>
+<div id="conditions">
+  {% include "components/date-bar.liquid" %}
+  <div class="cards">
+    <section class="card card-wide" aria-label="Conditions">
+      <div class="hero-list" data-ids="tide,wind,windGust,windDirection,temperature,sky"></div>
+    </section>
+    <section class="card">
+      <h2>Tide</h2>
+      <div data-chart="tide"></div>
+      {% include "components/data-table.liquid" %}
+      <p class="datum" data-datum></p>
+    </section>
+    <section class="card">
+      <h2>Wind</h2>
+      <div data-chart="wind"></div>
+    </section>
+  </div>
+  <footer class="page-footer">
+    {% include "components/source-list.liquid" %}
+    <p>Built with Claude</p>
+  </footer>
+  {% include "components/hero-metric.liquid" %}
+</div>
