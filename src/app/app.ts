@@ -56,17 +56,20 @@ function start(root: Element): void {
       scrub(moveCursor(store.get(), t));
     }),
   }));
-  const range = find<HTMLInputElement>(".cursor-range");
-  const slider = cursorInput.mount(range, {
-    onPick: (t) => {
-      hoverOn ??= "tide";
-      scrub(moveCursor(store.get(), t));
-    },
-    onKey: (key) => {
-      hoverOn ??= "tide";
-      scrub(keyStep(store.get(), key, now()));
-    },
-  });
+  // One slider under each chart, lined up with its plot; all move the one cursor.
+  const sliders = charts.flatMap(({ id, view }) => view.range ? [{
+    range: view.range,
+    input: cursorInput.mount(view.range, {
+      onPick: (t) => {
+        hoverOn = id;
+        scrub(moveCursor(store.get(), t));
+      },
+      onKey: (key) => {
+        hoverOn = id;
+        scrub(keyStep(store.get(), key, now()));
+      },
+    }),
+  }] : []);
   /** The chart the hover card is over; undefined while it is closed. */
   let hoverOn: (typeof charts)[number]["id"] | undefined;
   let frame: number | undefined;
@@ -99,7 +102,7 @@ function start(root: Element): void {
     sourceList.fill(list, selectSources(set, t));
     // The slider speaks every summary metric; the card shows only the chart in use.
     const summary = selectCursor(state, set, hero.ids, t);
-    slider.render(summary);
+    for (const { input } of sliders) input.render(summary);
     // The summary's numbers are for the cursor's time: say which time.
     fillSlots(summaryTime, { time: { text: summary.label } });
     const cursor = selectCursor(state, set, card.idsFor(hoverOn ?? "tide"), t);
@@ -133,16 +136,19 @@ function start(root: Element): void {
   });
   statusNote.wire(root, () => void load());
   document.addEventListener("pointerdown", (event) => {
-    const inside = event.target === range || charts.some(({ view }) => event.target instanceof Node && view.plot.contains(event.target));
+    const inside = sliders.some(({ range }) => event.target === range) || charts.some(({ view }) => event.target instanceof Node && view.plot.contains(event.target));
     if (!inside) close();
   });
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") close();
   });
   // Tabbing away closes it. Pressing on a chart also blurs, but with nowhere focus went.
-  range.addEventListener("blur", (event) => {
-    if (event.relatedTarget) close();
-  });
+  for (const { range } of sliders) {
+    range.addEventListener("blur", (event) => {
+      // Moving between sliders keeps it open; anywhere else closes it.
+      if (event.relatedTarget && !sliders.some((s) => s.range === event.relatedTarget)) close();
+    });
+  }
 
   const everyMinute = () =>
     setTimeout(() => {

@@ -10,6 +10,7 @@
   </ul>
   {%- endif %}
   <div class="time-chart-plot" aria-hidden="true"></div>
+  <input class="cursor-range" type="range" min="0" max="1439" step="1" aria-label="Time, {{ heading }} chart" data-slot="cursor">
   {%- if chart != "tide" %}
   <p class="chart-summary num" data-slot="summary"></p>
   {%- endif %}

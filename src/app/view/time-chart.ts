@@ -28,6 +28,15 @@ export function chartData(vm: ChartVM): [number[], ...(number | null | undefined
   return [times.map(seconds), ...columns];
 }
 
+let measurer: CanvasRenderingContext2D | null | undefined;
+/** CSS pixels for a y axis holding `labels`: the widest label plus the tick gap. */
+function axisWidth(labels: readonly string[], font: string): number {
+  measurer ??= document.createElement("canvas").getContext("2d");
+  if (!measurer) return 40;
+  measurer.font = font;
+  return Math.ceil(Math.max(0, ...labels.map((label) => measurer!.measureText(label).width))) + 14;
+}
+
 /** Canvas can't use CSS variables, so the tokens are read when the chart is built. */
 function theme() {
   const style = getComputedStyle(document.documentElement);
@@ -124,7 +133,8 @@ function build(el: HTMLElement, current: () => ChartVM, drawn: (u: uPlot) => voi
           // Labels as given: the view never formats a time.
           values: (_u, splits) => splits.map((split) => current().ticks.find((tick) => seconds(tick.t) === split)?.label ?? ""),
         },
-        { ...axis, size: 32 },
+        // As wide as its widest label ("0.125" doesn't fit a fixed width).
+        { ...axis, size: (_u, values) => axisWidth(values ?? [], font) },
       ],
       series: [{}, ...series],
       hooks: { drawClear: [shadeNight], draw: [overlay, drawn] },
@@ -139,6 +149,7 @@ type Instant = ChartVM["timeRange"]["start"];
 /** `el` is the component's root. The same ChartVM object again does nothing. */
 export function mount(el: HTMLElement, onPick: (t: Instant) => void) {
   const plot = el.querySelector<HTMLElement>(".time-chart-plot")!;
+  const range = el.querySelector<HTMLInputElement>(".cursor-range");
   const line = document.createElement("div");
   line.className = "cursor-line";
   let vm: ChartVM | undefined;
@@ -150,7 +161,14 @@ export function mount(el: HTMLElement, onPick: (t: Instant) => void) {
     const x = chart?.valToPos(seconds(t), "x");
     return x !== undefined && Number.isFinite(x) ? x : undefined;
   }
+  /** The slider under the plot spans exactly the plot area, so its thumb sits over the cursor's time. */
+  function alignRange(): void {
+    if (!range || !chart) return;
+    range.style.marginInlineStart = `${chart.over.offsetLeft}px`;
+    range.style.inlineSize = `${chart.over.clientWidth}px`;
+  }
   function placeLine(): void {
+    alignRange();
     const x = cursor === undefined ? undefined : offset(cursor);
     line.hidden = x === undefined;
     if (x !== undefined) line.style.transform = `translateX(${x}px)`;
@@ -211,6 +229,7 @@ export function mount(el: HTMLElement, onPick: (t: Instant) => void) {
 
   return {
     plot,
+    range,
     render(next: ChartVM): void {
       if (next === vm) return;
       vm = next;

@@ -40,8 +40,11 @@
   pointer-events: none;
 }
 
+/* Under each chart; time-chart.ts sets its offset and width to the plot area's. */
 #conditions .cursor-range {
+  display: block;
   inline-size: 100%;
+  min-block-size: var(--target);
   margin: 0;
   padding: 0;
   border: 0;
