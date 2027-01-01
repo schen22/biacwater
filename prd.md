@@ -30,7 +30,8 @@ freetides.com and windfinder.com are "compare" links only; the app never calls t
 2. **Wind:** speed, gusts, direction in knots, curve for the selected day.
 3. **Date picker:** today … +15 days; defaults to today, cursor at now.
 4. **Time cursor:** tap or drag across the selected day minute by minute; one vertical line
-   across all graphs; a readout shows the time and every hero number at the cursor.
+   across all graphs; each graph's hover card shows the time and its values at the cursor
+   (open at now on load). A 3-hour table (4a–9p) gives the day at a glance.
 5. **Metric card:** every metric uses the same component: title · hero number · source link ·
    graph. Cards stack in one column on phones and form a grid when wider.
 
@@ -57,7 +58,7 @@ Multi-day views (3d / 7d / 14d) · custom start and end times · go/no-go verdic
 ## Success criteria
 
 1. All P0 metrics on one page, readable at 360 px and at desktop width.
-2. On load: today's date, cursor at the current minute, hero numbers for that moment.
+2. On load: today's date, cursor at the current minute, each graph's values for that moment.
 3. Changing date or cursor updates every card in step.
 4. Every card links to its source for fact-checking.
 5. Deployed at `biacwater.pages.dev`, $0 running cost.

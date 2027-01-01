@@ -132,3 +132,8 @@ None.
 - 2027-01-01 · Sarah's mobile feedback: summary title "Conditions at [time]"; a hover card on every
   chart while scrubbing; phone summary three across with smaller values; about link on the header row;
   date bar one row on phones (text label read out only). Local web-kit edit in `wk-header.css`.
+- 2027-01-01 · Sarah: a 3-hour table (4a–9p; Time · Tide · Wind · Temp · Weather; values at the hour +
+  max gust) replaces the "Conditions at" card; hover cards open at now on load; Daily summary moves below
+  the charts for now (she may want it elsewhere); horizontal scroll allowed as a fallback (data-table
+  exception). Update line uses only what one request gives: fetch time, cache refresh, "Open-Meteo (best
+  match)" — no model name until verified, no second request. PRD P0 4 and success 2 updated.
