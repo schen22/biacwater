@@ -10,6 +10,8 @@ What to build: [PRD](prd.md).
 
 ## Next
 
+- Finalize the view layer's look (containers, order, which hero metrics each shows). Agreed so
+  far: a set of hero-metric components, each rendered from one `HeroMetricVM`.
 - Build-time tide data (NOAA → one static file per day).
 - Open-Meteo client + browser cache of the last good response.
 - Metric card, time cursor, date picker; tide and wind cards (P0).
