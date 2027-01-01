@@ -36,6 +36,8 @@
 .day-table thead th {
   font-size: var(--text-s);
   color: var(--muted);
+  /* Centred: the header links are full touch-target height, plain "Time" is not. */
+  vertical-align: middle;
 }
 
 .day-table tr > :first-child {
