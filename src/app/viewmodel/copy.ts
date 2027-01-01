@@ -50,6 +50,8 @@ export const chartSummaries = {
 } as const;
 
 export const words = {
+  /** The summary card's title: its numbers are for the cursor's time. */
+  conditionsAt: (time: string) => `Conditions at ${time}`,
   today: "Today",
   nextHigh: "Next high",
   nextLow: "Next low",

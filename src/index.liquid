@@ -7,8 +7,8 @@ layout: base.liquid
   {% include "components/date-bar.liquid" %}
   <div class="cards">
     {% include "components/day-summary.liquid" %}
-    <section class="card card-wide" aria-label="Conditions">
-      <p class="summary-time num" data-slot="time"></p>
+    <section class="card card-wide" aria-labelledby="summary-title">
+      <h2 class="summary-time num" id="summary-title" data-slot="time"></h2>
       <div class="hero-list" data-ids="tide,wind,windGust,temperature,sky,precipitationChance,precipitationAmount"></div>
     </section>
     <section class="card">

@@ -104,7 +104,7 @@ function start(root: Element): void {
     const summary = selectCursor(state, set, hero.ids, t);
     for (const { input } of sliders) input.render(summary);
     // The summary's numbers are for the cursor's time: say which time.
-    fillSlots(summaryTime, { time: { text: summary.label } });
+    fillSlots(summaryTime, { time: { text: words.conditionsAt(summary.label) } });
     const cursor = selectCursor(state, set, card.idsFor(hoverOn ?? "tide"), t);
     for (const { id, view } of charts) {
       view.render(selectChart(id, state, set, t));
