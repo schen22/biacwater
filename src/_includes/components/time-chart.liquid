@@ -1,0 +1,6 @@
+{%- comment %} TimeChart (docs/design-system.md §6): one per chart id, filled by view/time-chart.ts. {% endcomment -%}
+<figure class="time-chart" data-chart="{{ chart }}" data-slot="chart">
+  <h2 data-slot="title">{{ heading }}</h2>
+  <div class="time-chart-plot" aria-hidden="true"></div>
+  {% include "components/status-note.liquid" %}
+</figure>

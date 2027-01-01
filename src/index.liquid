@@ -10,14 +10,14 @@ layout: base.liquid
       <div class="hero-list" data-ids="tide,wind,windGust,windDirection,temperature,sky"></div>
     </section>
     <section class="card">
-      <h2>Tide</h2>
-      <div data-chart="tide"></div>
+      {% assign chart = "tide" %}{% assign heading = "Tide" %}
+      {% include "components/time-chart.liquid" %}
       {% include "components/data-table.liquid" %}
       <p class="datum" data-datum></p>
     </section>
     <section class="card">
-      <h2>Wind</h2>
-      <div data-chart="wind"></div>
+      {% assign chart = "wind" %}{% assign heading = "Wind" %}
+      {% include "components/time-chart.liquid" %}
     </section>
   </div>
   <footer class="page-footer">

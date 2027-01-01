@@ -10,9 +10,10 @@ import * as dateBar from "./view/date-bar.ts";
 import * as heroMetric from "./view/hero-metric.ts";
 import * as sourceList from "./view/source-list.ts";
 import * as statusNote from "./view/status-note.ts";
+import * as timeChart from "./view/time-chart.ts";
 import { goNow, init, pickDate, tick } from "./viewmodel/actions.ts";
 import { words } from "./viewmodel/copy.ts";
-import { selectAvailable, selectHeroMetrics, selectSelection, selectSources, selectTideTable, selectTimeRange } from "./viewmodel/selectors.ts";
+import { selectAvailable, selectChart, selectHeroMetrics, selectSelection, selectSources, selectTideTable, selectTimeRange } from "./viewmodel/selectors.ts";
 import { createStore } from "./viewmodel/store.ts";
 
 const now = () => asInstant(Date.now());
@@ -40,6 +41,7 @@ function start(root: Element): void {
   const table = find("#tide-table");
   const list = find("#source-list");
   const hero = heroMetric.mount(find(".hero-list"), find<HTMLTemplateElement>("#hero-metric"));
+  const charts = (["tide", "wind"] as const).map((id) => ({ id, view: timeChart.mount(find(`[data-chart="${id}"]`)) }));
   find("[data-datum]").textContent = words.datum;
 
   function render(): void {
@@ -48,6 +50,7 @@ function start(root: Element): void {
     const t = now();
     dateBar.fill(bar, selectSelection(state, t), state.followNow);
     hero.render(selectHeroMetrics(state, set, t, hero.ids));
+    for (const { id, view } of charts) view.render(selectChart(id, state, set, t));
     dataTable.fill(table, selectTideTable(state, set, t), Sources.noaa);
     sourceList.fill(list, selectSources(set, t));
   }

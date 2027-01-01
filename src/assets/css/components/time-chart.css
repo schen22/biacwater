@@ -1,0 +1,26 @@
+/* TimeChart (docs/design-system.md §6, §10). The canvas colours are read from the tokens by view/time-chart.ts. */
+.time-chart {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  margin: 0;
+}
+
+.time-chart .status-note p { margin: 0; }
+
+/* Fixed height, so nothing jumps when data lands. */
+.time-chart-plot {
+  position: relative;
+  block-size: 14rem;
+  min-inline-size: 0;
+  touch-action: pan-y;
+}
+
+/* The few rules uPlot needs from uPlot.min.css; its legend and cursor are off. */
+.uplot, .uplot * { box-sizing: border-box; }
+.uplot { inline-size: min-content; }
+.u-wrap { position: relative; user-select: none; }
+.u-over, .u-under, .u-axis { position: absolute; }
+.u-under { overflow: hidden; }
+.uplot canvas { display: block; position: relative; inline-size: 100%; block-size: 100%; }
+.u-over { touch-action: pan-y; }

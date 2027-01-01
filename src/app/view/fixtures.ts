@@ -1,7 +1,7 @@
 // Every component in every state (docs/design-system.md § Checks 1); the compiler wants them all.
 import { LoadState, Sources } from "../model/enums.ts";
 import { loadFailed, metricLabels, NO_VALUE, tideColumns, words } from "../viewmodel/copy.ts";
-import type { HeroMetricVM, SelectionVM, SourceVM, Status, TableVM } from "../viewmodel/types.ts";
+import type { ChartVM, HeroMetricVM, SelectionVM, SourceVM, Status, TableVM } from "../viewmodel/types.ts";
 
 export type FixtureState = LoadState | "missing";
 
@@ -62,4 +62,23 @@ export const dateBar: Record<"first" | "middle" | "last", SelectionVM> = {
   first: selection("2026-12-31", `${words.today} · Thu, Dec 31`, undefined, "2027-01-01"),
   middle: selection("2027-01-05", "Tue, Jan 5", "2027-01-04", "2027-01-06"),
   last: selection("2027-01-15", "Fri, Jan 15", "2027-01-14"),
+};
+
+const at = (ms: number) => ms as ChartVM["timeRange"]["start"];
+const HOUR = 3_600_000;
+const chart = (status: Status, series: ChartVM["series"]): ChartVM => ({
+  id: "wind", title: "Wind · kt", timeRange: { start: at(0), end: at(24 * HOUR) }, series,
+  ticks: [{ t: at(0), label: "12a" }], marks: [], night: [], yRange: [0, 30], status, sourceUrl: Sources.openMeteo.url,
+});
+const windSeries: ChartVM["series"] = [
+  { type: "wind", style: "bars", color: "wind", points: [[at(0), 8], [at(HOUR), null], [at(2 * HOUR), 12]] },
+  { type: "windGust", style: "line", color: "gust", points: [[at(0), 14], [at(1.5 * HOUR), 15], [at(2 * HOUR), 18]] },
+];
+
+export const timeChart: Record<FixtureState, ChartVM> = {
+  loading: chart(statusNote.loading, []),
+  fresh: chart(statusNote.fresh, windSeries),
+  stale: chart(statusNote.stale, windSeries),
+  error: chart(statusNote.error, []),
+  missing: chart(statusNote.missing, []),
 };

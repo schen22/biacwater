@@ -10,6 +10,7 @@ import * as fixtures from "../../src/app/view/fixtures.ts";
 import * as heroMetric from "../../src/app/view/hero-metric.ts";
 import * as sourceList from "../../src/app/view/source-list.ts";
 import * as statusNote from "../../src/app/view/status-note.ts";
+import * as timeChart from "../../src/app/view/time-chart.ts";
 
 const root = new URL("../../", import.meta.url);
 const files = (dir: string) => readdirSync(new URL(dir, root));
@@ -20,6 +21,8 @@ test("design: view files import only view models, sibling views and model ids", 
   for (const f of files("src/app/view/")) {
     const source = readFileSync(new URL(`src/app/view/${f}`, root), "utf8");
     for (const [, path] of source.matchAll(/(?:\bfrom|\bimport\s*\(?)\s*["']([^"']+)["']/g)) {
+      // uPlot draws the charts, so only TimeChart may import it.
+      if (f === "time-chart.ts" && path === "uplot") continue;
       if (!allowed.test(path!)) bad.push(`${f}: ${path}`);
     }
   }
@@ -37,6 +40,7 @@ test("design: every fixture shows its status note, — when missing, and no NaN"
     ...each(fixtures.heroMetric, heroMetric.slots).map((r) => ({ ...r, notes: [r.vm.status.note], dash: r.state === "missing" })),
     ...each(fixtures.dataTable, (vm) => dataTable.slots(vm)).map((r) => ({ ...r, notes: [r.vm.status.note], dash: r.state === "missing" })),
     ...each(fixtures.sourceList, sourceList.slots).map((r) => ({ ...r, notes: r.vm.map((s) => s.status.note), dash: false })),
+    ...each(fixtures.timeChart, timeChart.slots).map((r) => ({ ...r, notes: [r.vm.status.note], dash: false })),
     ...each(fixtures.dateBar, (vm) => dateBar.slots(vm)).map((r) => ({ ...r, notes: [], dash: false })),
   ];
   for (const { state, out, notes, dash } of rendered) {
@@ -48,7 +52,7 @@ test("design: every fixture shows its status note, — when missing, and no NaN"
 });
 
 /** Rows whose component arrives with the chart lane. */
-const pending = ["time-chart", "hover-card"];
+const pending = ["hover-card"];
 
 test("design: the §12 table lists exactly the component files", () => {
   const doc = readFileSync(new URL("docs/design-system.md", root), "utf8");
