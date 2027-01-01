@@ -206,7 +206,8 @@ export const ForecastTypes = {
   highTide:            { kind: "number",   unit: "feet",       decimals: 1, between: "none",         source: "noaa" },
   lowTide:             { kind: "number",   unit: "feet",       decimals: 1, between: "none",         source: "noaa" },
   temperature:         { kind: "number",   unit: "fahrenheit", decimals: 0, between: "line",         source: "openMeteo" },
-  humidity:            { kind: "number",   unit: "percent",    decimals: 0, between: "line",         source: "openMeteo" },  // hourly relative_humidity_2m; day summary only
+  apparentTemperature: { kind: "number",   unit: "fahrenheit", decimals: 0, between: "line",         source: "openMeteo" },  // hourly apparent_temperature; day summary "Feels like"
+  humidity:            { kind: "number",   unit: "percent",    decimals: 0, between: "line",         source: "openMeteo" },  // hourly relative_humidity_2m; chart + day summary
   precipitationChance: { kind: "number",   unit: "percent",    decimals: 0, between: "hourEnding",   source: "openMeteo" },
   precipitationAmount: { kind: "number",   unit: "inches",     decimals: 2, between: "hourEnding",   source: "openMeteo" },
   sky:                 { kind: "category", values: "Sky",      between: "hourEnding",                source: "openMeteo" },
@@ -547,7 +548,7 @@ interface DayTableVM   { title: string; columns: string[]; rows: DayTableRowVM[]
 // a high/low inside the window adds its time. updated = fetch time, + the cache's fresh period, sources.
 interface DaySummaryVM { items: { label: string; value: string }[]; status: Status }   // "Rain" · "0.24\u2009in"
 // ChartVM also carries summary?: string — "High 55°F · Low 46°F", "Total 0.24 in · chance up to 60%", "2–9 kt · gusts to 19 kt".
-// Both come from selectDayStats(set, timeRange) → { rainTotal, rainChanceMax, tempHigh, tempLow, sky (most severe),
+// Both come from selectDayStats(set, timeRange) → { rainTotal, rainChanceMax, tempHigh, tempLow, feelsHigh, feelsLow, sky (most severe),
 // windMin, windMax, gustMax, humidityMin, humidityMax (sunrise→sunset) }, each null without data.
 ```
 

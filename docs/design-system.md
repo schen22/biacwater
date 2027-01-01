@@ -58,7 +58,7 @@ tokens file wins and this page gets corrected.
 - High/low marks are dots only; the tides table under the chart gives their times and heights.
 - Night shaded from `daylight`; "now" is a thin solid line, the cursor a dashed line.
 - Missing data is a gap, never a line drawn across it.
-- Styles: `area` (tide), `bars` (wind, precipitation), `line` (gusts, temperature).
+- Styles: `area` (tide), `bars` (wind, precipitation), `line` (gusts, temperature, humidity).
 
 ## 7. Cursor and hover card
 
@@ -72,7 +72,7 @@ tokens file wins and this page gets corrected.
 ## 8. Colour
 
 - Semantic tokens only: `--ink`, `--muted`, `--surface`, `--line`, `--accent`, one per forecast
-  type shown in a chart (`--c-tide`, `--c-wind`, `--c-gust`, `--c-temp`, `--c-precip`), plus
+  type shown in a chart (`--c-tide`, `--c-wind`, `--c-gust`, `--c-temp`, `--c-precip`, `--c-humidity`), plus
   `--stale`, `--error`, `--night`.
 - Wind bars use the one `--c-wind` colour (knot-band colours are Later).
 - Colour is never the only signal: every coloured value also has its number, label, shape or dash.
