@@ -1,18 +1,23 @@
 # BIAC Water — agent brief
 
-Personal site. 11ty 3 + Liquid, plain CSS, static output in `_site/`. Rules for every
+Rowing-conditions page for BIAC members (tide, wind, weather at Redwood City Wharf 5).
+11ty 3 + Liquid, plain CSS, static output in `_site/`, deployed to `biacwater.pages.dev`. Rules for every
 project are in `~/.claude/CLAUDE.md`; this file adds only what's specific here.
 
 ## Start here
 
 1. Read `PLAN.md` — what's in progress, what's next, every decision so far.
+   What to build: [PRD](prd.md).
 2. Before any CSS work, read `docs/design-system.md`. Where it disagrees with
    `src/assets/css/tokens.css`, the tokens file wins and the doc gets corrected.
 
 ## Constraints
 
 - Priorities, in order: performance & accessibility → maintainability → visual polish.
-- Custom JS under 50 lines total (a test enforces it). Prefer CSS.
+- $0 to run, no API keys. One live call per visit (Open-Meteo); tides are fetched at build
+  time ([PRD: Data sources](prd.md#data-sources)).
+- Custom JS under 50 lines total (a test enforces it; to be raised for the data/graph
+  script, see `PLAN.md`). Prefer CSS.
 - `prefers-reduced-motion` respected; visible `:focus-visible`; touch targets ≥ 24px;
   every non-decorative image or SVG has alt text.
 - `npm run gate` must pass before committing (known failures listed in `PLAN.md`).
@@ -25,12 +30,18 @@ follow the `web-kit` skill's "Update" steps — never overwrite local edits blin
 Site-specific pieces: `wk-wordmark.liquid`, `wk-icon-light.liquid`, `wk-icon-dark.liquid`,
 and the `--wk-*` mapping at the end of `tokens.css`.
 
+## Working model
+
+Small / short-cycle, standard stakes: one plan file, review at milestone ends, decisions as
+one-liners in `PLAN.md`.
+
 ## Docs — one job each (don't add a file without the user's agreement)
 
 | File | Job |
 |---|---|
 | `CLAUDE.md` | Rules for any agent session (keep under ~80 lines) |
 | `PLAN.md` | Now / Next / Later / Done + dated Decisions |
+| `prd.md` | What to build and how success is judged |
 | `docs/design-system.md` | Live CSS rules |
 | `.claude/skills/` | This repo's additions to the user-level `commit` / `review-gates` skills |
 

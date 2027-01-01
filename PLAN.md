@@ -1,16 +1,27 @@
 # Plan
 
 Status is rewritten in place. **Decisions** is append-only — newest last.
+What to build: [PRD](prd.md).
 
 ## Now
 
-- Replace the placeholder palette in `tokens.css` and verify contrast pairs in
-  `docs/design-system.md`.
-- Replace `wk-wordmark.liquid` and, if wanted, the two theme icons.
+- Agree the implementation plan: system design, reused components, functions, data types,
+  checks.
 
 ## Next
 
+- Build-time tide data (NOAA → one static file per day).
+- Open-Meteo client + browser cache of the last good response.
+- Metric card, time cursor, date picker; tide and wind cards (P0).
+- Replace the placeholder palette in `tokens.css` and verify contrast pairs in
+  `docs/design-system.md`; replace `wk-wordmark.liquid`.
+- Deploy to Cloudflare Pages (`biacwater.pages.dev`) + monthly scheduled rebuild.
+- Measure against [PRD: Performance targets](prd.md#performance-targets-measure-then-re-evaluate-not-a-blocker).
+
 ## Later
+
+- P1 cards: temperature, precipitation, sunrise/sunset, sky.
+- See [PRD: Later](prd.md#requirements).
 
 ## Known test failures
 
@@ -18,7 +29,20 @@ None.
 
 ## Done
 
+- Original PRD committed; PRD v2 written.
+- Scaffolded from web-kit 0.1.0 starter.
+
 ## Decisions
 
 - 2026-12-31 · Scaffolded from web-kit 0.1.0 starter: 11ty 3 + Liquid,
   web-kit header and theme toggle, gate scripts.
+- 2026-12-31 · Data from public APIs only: NOAA CO-OPS 9414523 (tides) and Open-Meteo
+  (weather). freetides/Windfinder are compare links; Windfinder has no public API and
+  blocks `/api/`. Open-Meteo marine tides rejected: 3 km grid, MSL datum, no exact high/low times.
+- 2026-12-31 · Tides fetched at build time (one NOAA call returns a year at 15-min steps), so
+  each visit makes one live call. Checked: Open-Meteo 0.17–0.20 s / 11 KB; both APIs send
+  `access-control-allow-origin: *`, so no Worker.
+- 2026-12-31 · Numbers only, no go/no-go verdict. Knots, feet MLLW, °F (°C later). Pacific time.
+  Today → +16 days. Cursor in 15-min steps across the whole day.
+- 2026-12-31 · Performance targets are measured, then re-evaluated; they do not block.
+- 2026-12-31 · Host at `biacwater.pages.dev` ($0). No custom domain.
