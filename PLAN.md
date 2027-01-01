@@ -61,3 +61,5 @@ None.
 - 2026-12-31 · Strict TypeScript (bundled by esbuild; Node 24 runs tests as .ts). Units,
   quantities, trends, states and sources are `as const` registries with derived types; no bare
   strings or TS `enum` ([system design: Enums](docs/system-design.md#31-enums-one-registry-per-idea-types-derived-from-it)).
+- 2026-12-31 · Cursor moves by the minute (replaces 15-min steps). `time.ts` is 7 functions
+  with no step grid; the selected day is derived from the cursor ([system design: Time](docs/system-design.md#2-time-model)).

@@ -16,7 +16,6 @@ any cursor time is one index calculation. Providers turn raw API JSON into `Seri
 |---|---|
 | Instant | A point in time: milliseconds since 1970-01-01 UTC (a JS `number`) |
 | DayKey | A Pacific calendar day, `"YYYY-MM-DD"` |
-| Step | One 15-minute slot of a day; the cursor always sits on a step |
 | Quantity | One measurable thing with one canonical unit, e.g. `windGust` in kt (`QuantityId`) |
 | Series | Values of one quantity on a regular grid of instants |
 | Provider | Adapter that fetches one source and returns `Series` |
@@ -95,33 +94,56 @@ Checked 2026-12-31: Open-Meteo's first `minutely_15` slot is `1798704000`, which
 
 ### 2.3 `model/time.ts` — the only file that knows about Pacific time
 
-```js
-export const TZ = "America/Los_Angeles";
-export const STEP_MS = 15 * 60 * 1000;
+Seven functions. There are no "steps": `valueAt` answers for any instant, and the sampling
+interval belongs to each `Series`, not to time.
 
-dayStart(day: DayKey): Instant        // Pacific 00:00 of that day
-dayEnd(day: DayKey): Instant          // dayStart(next day); exclusive
-daySteps(day: DayKey): Instant[]      // dayStart + i × STEP_MS while < dayEnd
-dayKeyOf(t: Instant): DayKey
-snap(t: Instant): Instant             // round to the nearest step (offsets are whole hours, so UTC rounding = local rounding)
-addDays(day: DayKey, n: number): DayKey
-formatClock(t: Instant, day?: DayKey): string   // "3:15 PM"; on the fall-back day adds "PDT"/"PST"
-formatDay(day: DayKey): string                  // "Thu, Dec 31"
+```ts
+export const TZ = "America/Los_Angeles";
+export const MINUTE = 60_000;
+
+dayKeyOf(t: Instant): DayKey                              // which Pacific day an instant falls on
+addDays(day: DayKey, n: number): DayKey                   // calendar maths: next day, date-picker range
+at(day: DayKey, hour = 0, minute = 0): Instant            // Pacific wall-clock time → instant
+dayBounds(day: DayKey): { start: Instant; end: Instant }  // [at(day), at(addDays(day, 1))) — end exclusive
+onDay(t: Instant, day: DayKey): Instant                   // same wall-clock time on another day (7:00 AM stays 7:00 AM)
+toMinute(t: Instant): Instant                             // round down to a whole minute
+formatTime(t: Instant, style: TimeStyle): string          // the only formatter
 ```
 
-`dayStart` uses `Intl.DateTimeFormat(…, {timeZone: TZ})`: guess `Date.UTC(y, m, d, 8)`, read
-back the Pacific wall-clock hour, correct by the difference. No date library.
+`TimeStyle` is an `as const` enum: `clock` → "4:12 PM" · `day` → "Thu, Dec 31" ·
+`full` → "Wed, Dec 30 · 4:12 PM". A day label is `formatTime(dayBounds(day).start, "day")`.
 
-### 2.4 Days are not always 96 steps
+How each use works:
 
-| Day | Length | Steps | What's special |
-|---|---|---|---|
-| normal | 24 h | 96 | — |
-| 2027-03-14 (spring forward) | 23 h | 92 | no 2:00–2:45 AM |
-| 2027-11-07 (fall back) | 25 h | 100 | 1:00–1:45 AM twice, labelled PDT then PST |
+| Use | With `time.ts` |
+|---|---|
+| Cursor moves by the minute | `moveCursor(s, toMinute(t))` |
+| Range input (keyboard, screen reader) | `min = start`, `max = end − MINUTE`, `step = MINUTE`, `aria-valuetext = formatTime(cursor, "full")` |
+| Chart x position | `(t − start) / (end − start)` |
+| Chart ticks (12a 3a 6a …) | `at(day, h)` for h = 0, 3, 6 … (adding 3 h from `start` mislabels DST days) |
+| Tide file to load | `/data/tide/${dayKeyOf(cursor)}.json` |
+| Switch day, keep the time | `onDay(cursor, newDay)` |
 
-Everything that walks a day uses `daySteps(day)`, never `96`. The cursor slider's `max` is
-`daySteps(day).length - 1`.
+### 2.4 Daylight-saving time: the whole story
+
+| Day | Length | What `time.ts` does |
+|---|---|---|
+| normal | 1440 min | — |
+| 2027-03-14 (spring forward) | 1380 min | `at(day, 2, 30)` → 3:30 AM (2:00–2:59 doesn't exist) |
+| 2027-11-07 (fall back) | 1500 min | `at(day, 1, 30)` → the first 1:30 (PDT); `formatTime` adds "PDT"/"PST" when `t ± 1 h` shows the same clock time |
+
+One private helper inside `at` finds Pacific's UTC offset with `Intl.DateTimeFormat`: try the
+offsets of the day before and after, take the earlier match, else the offset before the change.
+The reviewer checked this with `node` over every 15 minutes of 2027 with no failures. Because
+`dayBounds` measures real instants, charts, the range input and `valueAt` never need to know a
+day's length.
+
+### 2.5 Day edges
+
+- A day's data must reach its end: each tide file also carries the next day's 00:00 sample, so
+  `valueAt` works at 11:59 PM.
+- NOAA is queried in GMT wide enough to cover whole Pacific days; Open-Meteo gets
+  `timezone=America/Los_Angeles`. After Open-Meteo's last hourly sample on day +15, values show "—".
 
 ---
 
@@ -215,7 +237,7 @@ any string. They exist only in types (no runtime cost) and are created only by `
 ```ts
 declare const brand: unique symbol;
 type Brand<T, B> = T & { readonly [brand]: B };
-export type Instant = Brand<number, "Instant">;   // epoch ms; only from instantFromUnixSeconds/instantFromUtc/snap
+export type Instant = Brand<number, "Instant">;   // epoch ms; only from fromUnixSeconds/fromUtc/at/toMinute
 export type DayKey  = Brand<string, "DayKey">;    // "YYYY-MM-DD", Pacific; only from toDayKey/dayKeyOf/addDays
 export type StepMs  = 900_000 | 3_600_000;        // 15 min | 1 h
 
@@ -286,7 +308,7 @@ Worked example, cursor at **3:15 PM, 2026-12-31** → `t = 1798758900000`:
   "day": "2026-12-31",
   "start": 1798704000000,
   "stepMs": 900000,
-  "values": [5.12, 5.48, "… 96 values (92 or 100 on DST days)"],
+  "values": [5.12, 5.48, "… one per 15 min from start, through the next day's 00:00 (97 values; 93 or 101 on DST days)"],
   "extremes": [
     { "t": 1798727280000, "value": 8.06, "type": "high" },
     { "t": 1798751580000, "value": 1.31, "type": "low" },
@@ -361,9 +383,8 @@ selectors in §5.3 skip work.
 
 ```ts
 interface AppState {
-  day: DayKey;          // the selected day
-  cursor: Instant;      // always on a step of `day`
-  followNow: boolean;   // cursor tracks the clock (only when day is today)
+  cursor: Instant;      // a whole minute; the selected day is dayKeyOf(cursor), never stored separately
+  followNow: boolean;   // cursor tracks the clock
 }
 ```
 
@@ -373,14 +394,15 @@ Actions are pure `(state, …) → state`:
 
 | Action | Rule |
 |---|---|
-| `init(now)` | today, `snap(now)`, `followNow: true` |
-| `selectDay(s, day, now)` | clamp to today…+15; today → like `init`; other days keep the same wall-clock time (7:00 AM stays 7:00 AM), nearest step on DST days; `followNow: false` |
-| `moveCursor(s, t)` | `snap(t)` within `day`; `followNow: false` |
-| `stepCursor(s, n)` | ± n steps, clamped to the day (keyboard) |
+| `init(now)` | `cursor = toMinute(now)`, `followNow: true` |
+| `selectDay(s, day, now)` | today → like `init`; other days → `onDay(s.cursor, day)`, `followNow: false`; day clamped to today…+15 |
+| `moveCursor(s, t)` | `toMinute(t)`, clamped to today…+15; `followNow: false` |
 | `goNow(s, now)` | same as `init` |
-| `tick(s, now)` | every 60 s; if `followNow`, move to `snap(now)` and roll `day` at midnight |
+| `tick(s, now)` | on each minute boundary; if `followNow`, `cursor = toMinute(now)`; if the cursor's day has passed, move it to today |
 
-Invariant checked by tests: `dayKeyOf(cursor) === day` and `cursor ∈ daySteps(day)`.
+Keys: ←/→ move 1 minute, PageUp/PageDown 1 hour, Home/End the day's edges, all via `moveCursor`.
+
+Invariants checked by tests: `cursor % MINUTE === 0` and `dayKeyOf(cursor)` is within today…+15.
 
 ### 5.2 View models
 
@@ -398,7 +420,7 @@ interface HeroMetricVM {
   sourceUrl: string;
 }
 
-interface CursorVM { t: Instant; label: string; isNow: boolean; index: number; count: number; ariaValueText: string; }
+interface CursorVM { t: Instant; label: string; isNow: boolean; min: Instant; max: Instant; ariaValueText: string; }
 interface DayVM    { day: DayKey; label: string; isToday: boolean; min: DayKey; max: DayKey; prev?: DayKey; next?: DayKey; }
 
 interface ChartVM {                  // drawing units: x 0–1000 across the day, y 0–100 top to bottom
@@ -436,12 +458,12 @@ selectDay(state, now): DayVM
 selectCursor(state, set): CursorVM
 selectHeroMetrics(state, set, ids?: readonly HeroMetricId[]): HeroMetricVM[]   // ids picks a subset for a container
 selectChart(id: ChartId, state, set): ChartVM                      // depends on day + set, NOT cursor
-selectCursorX(state): number                                   // 0–1000; the only thing a drag changes
+selectCursorX(state): number                                   // 0–1000 from dayBounds; the only thing a drag changes
 selectTideRows(state, set): RowVM[]
 selectSources(set): SourceVM[]
 ```
 
-Drag cost: `selectChart` results are reused while only `cursor` changes; a drag step recomputes
+Drag cost: `selectChart` results are reused while the cursor stays on the same day; a drag step recomputes
 `selectCursorX` + `selectHeroMetrics` (a few index calculations), batched per animation frame.
 
 ### 5.4 Registry (`model/metrics.ts`) — the one place a metric is described
@@ -473,8 +495,8 @@ export type ChartId = keyof typeof charts;
 - `render*(el, vm)` functions are idempotent and write only text, attributes and SVG `d`.
 - Containers (summary card, phone strip, desktop cursor card) are lists of `hero-metric`
   slots with `data-ids="tide,wind,gust"`; which metrics and in what order is markup, not code.
-- The cursor is a native range input (`min 0`, `max count−1`, `aria-valuetext`) layered with
-  pointer drag on the charts; both call `moveCursor` / `stepCursor`.
+- The cursor is a native range input (`min`/`max` from `dayBounds`, `step` one minute,
+  `aria-valuetext`) layered with pointer drag on the charts; both call `moveCursor`.
 
 What the final layout looks like is in [PLAN: Next](../PLAN.md#next).
 
@@ -494,15 +516,18 @@ What the final layout looks like is in [PLAN: Next](../PLAN.md#next).
 
 ## 8. Contract tests (names are the contract; bodies come with each commit)
 
-- `time: dayStart is Pacific midnight in winter and summer`
-- `time: 2027-03-14 has 92 steps, 2027-11-07 has 100`
-- `time: formatClock labels the repeated 1 AM hour PDT then PST`
+- `time: at(day) is Pacific midnight in winter and summer`
+- `time: 2027-03-14 lasts 1380 min, 2027-11-07 lasts 1500`
+- `time: at() maps the skipped 2:30 AM to 3:30 AM`
+- `time: onDay keeps 7:00 AM across DST`
+- `time: formatTime labels the repeated 1 AM hour PDT then PST`
+- `interp: valueAt is defined at 11:59 PM (tide file carries next 00:00)`
 - `interp: linear, circular (350→10 passes 0), nearest, bucketEnding, null neighbour`
 - `open-meteo: fixture parses to 1536 wind, 384 hourly, 16 sun days; instants ×1000`
 - `noaa: fixture parses to 96 values/day and matches the day's high/low`
-- `tide file: schema v1; today → +15 plus 60 days exist`
+- `tide file: schema v1; ends at the next day's 00:00; today → +15 plus 60 days exist`
 - `service: fresh cache skips fetch; stale paints then refetches; timeout → error; failure keeps stale`
-- `actions: selectDay keeps wall-clock time; clamps to +15; tick rolls midnight when followNow`
+- `actions: selectDay keeps wall-clock time; clamps to +15; tick moves a past cursor to today`
 - `selectors: hero metrics at 3:15 PM on the fixture equal the expected strings`
 - `layers: no import crosses the layer table`
 - `enums: every QuantityId has copy, a unit whose Dimension has a formatter, and a Series in the fixtures` (the compiler covers copy; this checks the fixtures)

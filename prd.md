@@ -29,8 +29,8 @@ freetides.com and windfinder.com are "compare" links only; the app never calls t
 1. **Tide:** high/low times and heights, rising/falling, curve for the selected day.
 2. **Wind:** speed, gusts, direction in knots, curve for the selected day.
 3. **Date picker:** today … +16 days; defaults to today, cursor at now.
-4. **Time cursor:** tap or drag across the selected day in 15-min steps (00:00–23:45); one
-   vertical line across all graphs; every card's hero number shows the value at the cursor.
+4. **Time cursor:** tap or drag across the selected day minute by minute; one vertical line
+   across all graphs; a readout shows the time and every hero number at the cursor.
 5. **Metric card:** every metric uses the same component: title · hero number · source link ·
    graph. Cards stack in one column on phones and form a grid when wider.
 
@@ -43,7 +43,7 @@ freetides.com and windfinder.com are "compare" links only; the app never calls t
 Go/no-go verdict · "measured now" readings from station 9414523 · backup weather source
 (NWS `api.weather.gov`) · °C switch · Windfinder-style hourly table.
 
-### Values between data points (at 15-min cursor steps)
+### Values between data points (the cursor moves by the minute)
 
 | Metric | Native step | At the cursor |
 |---|---|---|
@@ -55,7 +55,7 @@ Go/no-go verdict · "measured now" readings from station 9414523 · backup weath
 ## Success criteria
 
 1. All P0 metrics on one page, readable at 360 px and at desktop width.
-2. On load: today's date, cursor at the current 15-min step, hero numbers for that moment.
+2. On load: today's date, cursor at the current minute, hero numbers for that moment.
 3. Changing date or cursor updates every card in step.
 4. Every card links to its source for fact-checking.
 5. Deployed at `biacwater.pages.dev`, $0 running cost.
