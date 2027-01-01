@@ -1,22 +1,4 @@
 /* HeroMetric and its containers (docs/design-system.md §2–§4). */
-/* Phones: three across, a metric with a detail line (tide) two across so the line fits. */
-.hero-list {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: var(--space-s) var(--space-xs);
-}
-
-.hero-list > .hero-metric:has(.hero-detail:not([hidden])) { grid-column: span 2; }
-
-@media (min-width: 45rem) {
-  .hero-list {
-    grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
-    gap: var(--space-m) var(--space-s);
-  }
-
-  .hero-list > .hero-metric:has(.hero-detail:not([hidden])) { grid-column: auto; }
-}
-
 .hero-metric p { margin: 0; }
 
 .hero-label {

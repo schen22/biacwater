@@ -101,8 +101,8 @@ test("service: cache ignores old, unreadable and wrong-version entries and swall
   assert.equal(cache.get("openMeteo")!.state, "stale");
   cache.set("openMeteo", [wind(T0, 1)], asInstant(T0 - 24 * 60 * MINUTE - 1));
   assert.equal(cache.get("openMeteo"), null);
-  for (const bad of ["{", "null", JSON.stringify({ v: 2, fetchedAt: T0, forecasts: [] }), JSON.stringify({ v: 1, fetchedAt: T0 })]) {
-    storage.setItem("biacwater:v1:openMeteo", bad);
+  for (const bad of ["{", "null", JSON.stringify({ v: 1, fetchedAt: T0, forecasts: [] }), JSON.stringify({ v: 2, fetchedAt: T0 })]) {
+    storage.setItem("biacwater:v2:openMeteo", bad);
     assert.equal(cache.get("openMeteo"), null, bad);
   }
 

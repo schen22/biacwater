@@ -169,7 +169,6 @@ export function mount(el: HTMLElement, onPick: (t: Instant) => void) {
     range.style.inlineSize = `${chart.over.clientWidth}px`;
   }
   function placeLine(): void {
-    alignRange();
     const x = cursor === undefined ? undefined : offset(cursor);
     line.hidden = x === undefined;
     if (x !== undefined) line.style.transform = `translateX(${x}px)`;
@@ -183,7 +182,11 @@ export function mount(el: HTMLElement, onPick: (t: Instant) => void) {
     // Loading and error leave the box empty at full size.
     if (!vm || (vm.status.state !== LoadState.fresh && vm.status.state !== LoadState.stale)) return destroy();
     if (chart) return chart.setData(chartData(vm));
-    chart = build(plot, () => vm!, placeLine);
+    // Align the slider only when uPlot draws (data or size changed), not on every cursor move.
+    chart = build(plot, () => vm!, () => {
+      alignRange();
+      placeLine();
+    });
     chart.over.append(line);
   }
   const retheme = () => {

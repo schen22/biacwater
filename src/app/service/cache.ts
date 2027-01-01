@@ -18,7 +18,9 @@ export interface Cache {
   set(source: SourceId, forecasts: readonly Forecast[], fetchedAt: Instant): void;
 }
 
-const key = (source: SourceId) => `biacwater:v1:${source}`;
+/** Bump when the stored forecast types change, so old entries are refetched (v2: humidity, feels-like). */
+const VERSION = 2;
+const key = (source: SourceId) => `biacwater:v${VERSION}:${source}`;
 
 export function createCache(storage: Pick<Storage, "getItem" | "setItem">, now: () => Instant): Cache {
   return {
@@ -26,7 +28,7 @@ export function createCache(storage: Pick<Storage, "getItem" | "setItem">, now: 
       try {
         const entry = JSON.parse(storage.getItem(key(source)) ?? "null") as
           { v?: unknown; fetchedAt?: unknown; forecasts?: unknown } | null;
-        if (entry?.v !== 1 || typeof entry.fetchedAt !== "number" || !Array.isArray(entry.forecasts)) return null;
+        if (entry?.v !== VERSION || typeof entry.fetchedAt !== "number" || !Array.isArray(entry.forecasts)) return null;
         const age = now() - entry.fetchedAt;
         if (age > KEEP_MS) return null;
         return {
@@ -40,7 +42,7 @@ export function createCache(storage: Pick<Storage, "getItem" | "setItem">, now: 
     },
     set(source, forecasts, fetchedAt) {
       try {
-        storage.setItem(key(source), JSON.stringify({ v: 1, fetchedAt, forecasts }));
+        storage.setItem(key(source), JSON.stringify({ v: VERSION, fetchedAt, forecasts }));
       } catch {
         // Full or blocked: the page works without the cache.
       }

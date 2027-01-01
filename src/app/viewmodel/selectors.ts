@@ -135,7 +135,7 @@ function spokenRow(id: HeroMetricId, row: HeroMetricVM): string {
   return `${row.text.label.toLowerCase()} ${value}${trend}`;
 }
 
-const cursorVM = lastCall((state: AppState, set: ForecastSet, rowIds: readonly HeroMetricId[], nowMinute: Instant): CursorVM => {
+function cursorVMOf(state: AppState, set: ForecastSet, rowIds: readonly HeroMetricId[], nowMinute: Instant): CursorVM {
   const t = state.cursor;
   const { start, end } = selectTimeRange(state);
   const label = formatTime(t, dayKeyOf(t) === dayKeyOf(nowMinute) ? "clock" : "full");
@@ -148,7 +148,15 @@ const cursorVM = lastCall((state: AppState, set: ForecastSet, rowIds: readonly H
     max: asInstant(end - MINUTE),
     ariaValueText: [label, ...rows.map((row, i) => spokenRow(rowIds[i]!, row))].join(", "),
   };
-});
+}
+
+/** One cache per row list: the sliders and each hover card ask with their own (§5.3). */
+const cursorCaches = new WeakMap<readonly HeroMetricId[], typeof cursorVMOf>();
+function cursorVM(state: AppState, set: ForecastSet, rowIds: readonly HeroMetricId[], nowMinute: Instant): CursorVM {
+  let cached = cursorCaches.get(rowIds);
+  if (!cached) cursorCaches.set(rowIds, (cached = lastCall(cursorVMOf)));
+  return cached(state, set, rowIds, nowMinute);
+}
 
 export const selectCursor = (state: AppState, set: ForecastSet, rowIds: readonly HeroMetricId[], now: Instant): CursorVM =>
   cursorVM(state, set, rowIds, toMinute(now));

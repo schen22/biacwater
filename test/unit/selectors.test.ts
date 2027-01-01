@@ -367,3 +367,10 @@ test("day table: each sky gets its own icon; clear is a sun, not a cloud", () =>
   for (const row of table.rows) if (row.sky !== "—") assert.notEqual(row.skyIcon, null, row.time);
   assert.ok(table.rows.some((row) => row.skyIcon !== null));
 });
+
+test("selectors: cursor rows cache per id list, so several hover cards don't evict each other", () => {
+  const a = ["tide"] as const, b = ["wind", "windGust"] as const;
+  const first = selectCursor(state, set, a, at(15, 15));
+  selectCursor(state, set, b, at(15, 15));
+  assert.equal(selectCursor(state, set, a, at(15, 15)), first);
+});
