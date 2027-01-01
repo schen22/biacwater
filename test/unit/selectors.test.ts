@@ -316,7 +316,7 @@ const tableSet: ForecastSet = {
 
 test("day table: six rows from 4a; last window ends at 9p; wall-clock across DST", () => {
   const { rows, title, columns } = selectDayTable(state, tableSet, at(15, 15));
-  assert.equal(title, "Every 3 hours");
+  assert.equal(title, "Conditions every 3 hours");
   assert.deepEqual(columns, ["Time", "Tide", "Wind", "Temp", "Weather"]);
   assert.deepEqual(rows.map((r) => r.time), ["4a", "7a", "10a", "1p", "4p", "7p"]);
   assert.deepEqual(rows.map((r) => r.temp), [44, 47, 50, 53, 56, 59].map((t) => `${t}°F`));

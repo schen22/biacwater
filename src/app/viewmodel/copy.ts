@@ -41,7 +41,7 @@ export const dayLabels = {
 } as const;
 
 /** The 3-hour table: its title and column headers, in screen order. */
-export const dayTableTitle = "Every 3 hours";
+export const dayTableTitle = "Conditions every 3 hours";
 export const dayTableColumns = ["Time", "Tide", "Wind", "Temp", "Weather"] as const;
 
 export const maxGust = (speed: string): string => `max ${speed}`;
