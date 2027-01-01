@@ -129,3 +129,6 @@ None.
 - 2027-01-01 · Cheaper reviews (Sarah: all five): `reviewer` agent with read-only tools; diffs without
   tests/fixtures; gate-enforced checks not re-checked; < ~150 lines → one reviewer with both lenses;
   8 calls, ≤ 10-line reports. Measure on the next batch (tonight's: 53–87k each).
+- 2027-01-01 · Sarah's mobile feedback: summary title "Conditions at [time]"; a hover card on every
+  chart while scrubbing; phone summary three across with smaller values; about link on the header row;
+  date bar one row on phones (text label read out only). Local web-kit edit in `wk-header.css`.
