@@ -29,6 +29,9 @@ What to build: [PRD](prd.md). How: [system design](docs/system-design.md).
 - Dev server: a batch changing `src/app` and a template rebuilt app.js but not index.html, so the
   page hung on "Loading…" (script threw on a missing element). Make watch mode re-render templates on
   `src/app` changes, and show an error instead of hanging when markup and script disagree.
+- `serve:live` falls back to the last good NOAA download (local cache, with a warning) when NOAA is
+  down (2026-12-31 ~23:40: NOAA 504s on every request). Deploy builds still fail rather than ship
+  stale or partial tides.
 - Sarah's visual sign-off on M4: mark labels on phones, arrows vs tall gusts, slider vs chart x axes,
   hover-card size, night shading and colours in both themes.
 - Footer credits: each data source by name with a link (NOAA Tides & Currents, Open-Meteo —
