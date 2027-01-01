@@ -58,3 +58,6 @@ None.
   Stale forecast shown, labelled, for up to 24 h.
 - 2026-12-31 · All times are epoch-ms instants; Pacific only when formatting. Data is
   regular-grid `Series` per quantity ([system design](docs/system-design.md)).
+- 2026-12-31 · Strict TypeScript (bundled by esbuild; Node 24 runs tests as .ts). Units,
+  quantities, trends, states and sources are `as const` registries with derived types; no bare
+  strings or TS `enum` ([system design: Enums](docs/system-design.md#31-enums-one-registry-per-idea-types-derived-from-it)).

@@ -17,7 +17,7 @@ any cursor time is one index calculation. Providers turn raw API JSON into `Seri
 | Instant | A point in time: milliseconds since 1970-01-01 UTC (a JS `number`) |
 | DayKey | A Pacific calendar day, `"YYYY-MM-DD"` |
 | Step | One 15-minute slot of a day; the cursor always sits on a step |
-| Quantity | One measurable thing with one canonical unit, e.g. `windGust` in kt |
+| Quantity | One measurable thing with one canonical unit, e.g. `windGust` in kt (`QuantityId`) |
 | Series | Values of one quantity on a regular grid of instants |
 | Provider | Adapter that fetches one source and returns `Series` |
 | View model (VM) | Plain object holding display-ready strings and coordinates |
@@ -49,11 +49,23 @@ flowchart LR
 | Service | `src/assets/js/service/` | model | HTTP, JSON shapes of each API, cache |
 | View model | `src/assets/js/viewmodel/` | model | state, formatting, copy; **not** HTTP or DOM |
 | View | `src/assets/js/view/` + `src/_includes/components/` | viewmodel | DOM, SVG, events |
-| Composition root | `src/assets/js/app.js` | all | wiring only, no logic |
+| Composition root | `src/assets/js/app.ts` | all | wiring only, no logic |
 
-`test/layers.test.js` parses the `import` lines and fails when a file crosses this table. The
-build (`src/_data/tides.js`) imports `service/providers/noaa-tide.js`, so the build and the
+`test/layers.test.ts` parses the `import` lines and fails when a file crosses this table. The
+build (`src/_data/tides.ts`) imports `service/providers/noaa-tide.ts`, so the build and the
 browser share one parser.
+
+### 1.1 Language and typing
+
+- **TypeScript, `strict`**, plus `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes` and
+  `erasableSyntaxOnly` (no `enum` keyword, no namespaces).
+- **Browser:** `esbuild` bundles `app.ts` into one minified `app.js` at build time (an
+  `eleventy.before` hook). One file instead of ~20 modules avoids a chain of requests.
+- **Tests and build scripts:** Node 24 runs `.ts` directly (checked: type stripping works, the
+  `enum` keyword is rejected). No compile step for tests.
+- **Gate:** `tsc --noEmit` in `gate:fast` and `gate`. Dev dependencies added: `typescript`, `esbuild`.
+- **Untyped edges:** API JSON enters as `unknown`. Each provider's `parse` checks every field it
+  reads and throws a `parse` error otherwise. No validation library until a second source needs it.
 
 ---
 
@@ -81,7 +93,7 @@ methods such as `getHours()`: they use the *viewer's* time zone, but the page is
 Checked 2026-12-31: Open-Meteo's first `minutely_15` slot is `1798704000`, which is
 2026-12-31 00:00 PST (08:00 UTC), and `timezone` aligns days to Pacific midnight.
 
-### 2.3 `model/time.js` — the only file that knows about Pacific time
+### 2.3 `model/time.ts` — the only file that knows about Pacific time
 
 ```js
 export const TZ = "America/Los_Angeles";
@@ -115,23 +127,75 @@ Everything that walks a day uses `daySteps(day)`, never `96`. The cursor slider'
 
 ## 3. Data model
 
-### 3.1 Quantities: one measurable thing, one canonical unit, one rule between samples
+### 3.1 Enums: one registry per idea, types derived from it
 
-| Quantity | Unit | Source | Native step | Between samples (`interp`) |
-|---|---|---|---|---|
-| `tideHeight` | ft above MLLW | NOAA (build) | 15 min | `linear` |
-| `windSpeed` | kt | Open-Meteo `minutely_15` | 15 min | `linear` |
-| `windGust` | kt | Open-Meteo `minutely_15` | 15 min | `linear` |
-| `windDir` | degrees, from | Open-Meteo `minutely_15` | 15 min | `circular` |
-| `airTemp` | °F | Open-Meteo `hourly` | 1 h | `linear` |
-| `precipAmount` | in, preceding hour | Open-Meteo `hourly` | 1 h | `bucketEnding` |
-| `precipChance` | % | Open-Meteo `hourly` | 1 h | `bucketEnding` |
-| `skyCode` | WMO weather code | Open-Meteo `hourly` | 1 h | `nearest` |
+No unit, quantity, trend or status is written as a bare string anywhere else. Each lives in one
+`as const` object in `model/enums.ts`. The TypeScript type comes from the object, so adding an
+entry is the only step, and the compiler lists every place that must handle it.
 
-Canonical units are the display defaults. Converting (°C later) happens only in
-`viewmodel/format.js`; the model never holds two units of one quantity.
+```ts
+// model/enums.ts — the pattern, used for every enum below
+export const Trend = { rising: "rising", falling: "falling", steady: "steady" } as const;
+export type Trend = (typeof Trend)[keyof typeof Trend];     // "rising" | "falling" | "steady"
+```
 
-`interp` rules, for `i = (t − start) / stepMs`:
+| Enum | Values today | Adds a value when |
+|---|---|---|
+| `Dimension` | speed, length, temperature, ratio, angle, code | a new kind of measurement |
+| `UnitId` | knots, feet, fahrenheit, celsius, inches, percent, degrees, wmo | a new unit |
+| `QuantityId` | tideHeight, windSpeed, windGust, windDir, airTemp, precipAmount, precipChance, skyCode | a new weather condition |
+| `Interp` | linear, circular, nearest, bucketEnding | a new rule between samples |
+| `Trend` | rising, falling, steady | — |
+| `ExtremeType` | high, low | — |
+| `SourceId` | noaa, openMeteo | a new provider |
+| `LoadState` | loading, fresh, stale, error | — |
+| `LoadError` | timeout, http, parse, offline | — |
+| `SkyCondition` | clear, partlyCloudy, cloudy, fog, drizzle, rain, showers, thunder | a new WMO code group |
+
+Enums that carry data are registries: `as const satisfies Record<…, Def>` checks every entry's
+shape while keeping its literal values.
+
+```ts
+export const Units = {
+  knots:      { symbol: "kt", dimension: "speed" },
+  feet:       { symbol: "ft", dimension: "length" },
+  fahrenheit: { symbol: "°F", dimension: "temperature" },
+  celsius:    { symbol: "°C", dimension: "temperature" },
+  inches:     { symbol: "in", dimension: "length" },
+  percent:    { symbol: "%",  dimension: "ratio" },
+  degrees:    { symbol: "°",  dimension: "angle" },
+  wmo:        { symbol: "",   dimension: "code" },
+} as const satisfies Record<string, { symbol: string; dimension: Dimension }>;
+export type UnitId = keyof typeof Units;
+
+export const Quantities = {
+  tideHeight:   { unit: "feet",       interp: "linear",       datum: "MLLW" },
+  windSpeed:    { unit: "knots",      interp: "linear" },
+  windGust:     { unit: "knots",      interp: "linear" },
+  windDir:      { unit: "degrees",    interp: "circular" },
+  airTemp:      { unit: "fahrenheit", interp: "linear" },
+  precipAmount: { unit: "inches",     interp: "bucketEnding" },
+  precipChance: { unit: "percent",    interp: "bucketEnding" },
+  skyCode:      { unit: "wmo",        interp: "nearest" },
+} as const satisfies Record<string, { unit: UnitId; interp: Interp; datum?: string }>;
+export type QuantityId = keyof typeof Quantities;
+export type UnitOf<Q extends QuantityId> = (typeof Quantities)[Q]["unit"];
+
+export const SkyConditions = {          // WMO weather code → condition (Open-Meteo's weather_code)
+  clear: [0], partlyCloudy: [1, 2], cloudy: [3], fog: [45, 48],
+  drizzle: [51, 53, 55, 56, 57], rain: [61, 63, 65, 66, 67], showers: [80, 81, 82], thunder: [95, 96, 99],
+} as const satisfies Record<string, readonly number[]>;
+export type SkyCondition = keyof typeof SkyConditions;
+```
+
+Where the compiler forces completeness (a missing entry is a type error, not a runtime bug):
+- `copy.ts`: `Record<QuantityId | Trend | SkyCondition | LoadState, string>`: every value has wording.
+- `format.ts`: `Record<Dimension, Formatter>` and a `convert(value, from: UnitId, to: UnitId)`
+  that only accepts two units with the same `Dimension` (°F → °C compiles, kt → ft doesn't).
+- Each provider's mapping: `Partial<Record<QuantityId, string>>` (Open-Meteo field names).
+- `switch` over any enum ends in `assertNever(x)`.
+
+`Interp` rules, for `i = (t − start) / stepMs`:
 - `linear` — mix `values[⌊i⌋]` and `values[⌈i⌉]` by the fraction of `i`.
 - `circular` — as linear, along the shorter way round the circle (350° → 10° passes 0°).
 - `nearest` — `values[round(i)]`.
@@ -140,49 +204,50 @@ Canonical units are the display defaults. Converting (°C later) happens only in
   test in commit 1 pins it down.)
 - A `null` neighbour, or `t` outside the series → `null` (shown as "—").
 
-### 3.2 Types (`model/types.js`, JSDoc)
+Canonical units are the registry's `unit`. Converting (°C later) happens only in `format.ts`,
+via `convert`; the model never holds two units of one quantity.
+
+### 3.2 Types (`model/types.ts`)
+
+Branded primitives stop the classic mix-ups at compile time: seconds vs milliseconds, a DayKey vs
+any string. They exist only in types (no runtime cost) and are created only by `time.ts`.
 
 ```ts
-type Instant = number;          // epoch ms
-type DayKey = string;           // "YYYY-MM-DD", Pacific
-type Quantity = "tideHeight" | "windSpeed" | "windGust" | "windDir"
-              | "airTemp" | "precipAmount" | "precipChance" | "skyCode";
-type Interp = "linear" | "circular" | "nearest" | "bucketEnding";
+declare const brand: unique symbol;
+type Brand<T, B> = T & { readonly [brand]: B };
+export type Instant = Brand<number, "Instant">;   // epoch ms; only from instantFromUnixSeconds/instantFromUtc/snap
+export type DayKey  = Brand<string, "DayKey">;    // "YYYY-MM-DD", Pacific; only from toDayKey/dayKeyOf/addDays
+export type StepMs  = 900_000 | 3_600_000;        // 15 min | 1 h
 
-interface Series {               // a regular grid: t_i = start + i * stepMs
-  quantity: Quantity;
-  unit: string;                  // canonical, e.g. "kt"
-  interp: Interp;
-  start: Instant;
-  stepMs: number;                // 900000 (15 min) or 3600000 (1 h)
-  values: (number | null)[];     // null = missing sample
-  sourceId: SourceId;
+export interface Series<Q extends QuantityId = QuantityId> {   // a regular grid: t_i = start + i * stepMs
+  readonly quantity: Q;                          // unit and interp come from Quantities[Q], not stored here
+  readonly start: Instant;
+  readonly stepMs: StepMs;
+  readonly values: readonly (number | null)[];   // null = missing sample
+  readonly sourceId: SourceId;
 }
 
-interface Extreme { t: Instant; value: number; type: "high" | "low"; }   // tide
-interface SunDay  { day: DayKey; sunrise: Instant; sunset: Instant; }
+export interface Extreme { readonly t: Instant; readonly value: number; readonly type: ExtremeType; }
+export interface SunDay  { readonly day: DayKey; readonly sunrise: Instant; readonly sunset: Instant; }
 
-type SourceId = "noaa" | "open-meteo";
-interface Source { id: SourceId; name: string; url: string; compareUrl?: string; }
-interface SourceStatus {
-  sourceId: SourceId;
-  state: "loading" | "fresh" | "stale" | "error";
-  fetchedAt?: Instant;           // set for fresh and stale
-  error?: "timeout" | "http" | "parse" | "offline";
+export interface Source { readonly id: SourceId; readonly name: string; readonly url: string; readonly compareUrl?: string; }
+export type SourceStatus =                       // a union, so "error" always has a reason and "fresh" a time
+  | { readonly state: "loading" }
+  | { readonly state: "fresh" | "stale"; readonly fetchedAt: Instant }
+  | { readonly state: "error"; readonly error: LoadError; readonly fetchedAt?: Instant };
+
+export interface ProviderResult {
+  readonly series: readonly Series[];
+  readonly extremes?: readonly Extreme[];
+  readonly sun?: readonly SunDay[];
+  readonly fetchedAt: Instant;
 }
 
-interface ProviderResult {       // what one provider returns
-  series: Series[];
-  extremes?: Extreme[];
-  sun?: SunDay[];
-  fetchedAt: Instant;
-}
-
-interface ForecastSet {          // immutable; the service replaces it, never edits it
-  series: Partial<Record<Quantity, Series[]>>;   // segments sorted by start, non-overlapping
-  extremes: Extreme[];           // sorted by t
-  sun: SunDay[];
-  status: Record<SourceId, SourceStatus>;
+export interface ForecastSet {                   // immutable; the service replaces it, never edits it
+  readonly series: { readonly [Q in QuantityId]?: readonly Series<Q>[] };   // segments sorted, non-overlapping
+  readonly extremes: readonly Extreme[];
+  readonly sun: readonly SunDay[];
+  readonly status: Readonly<Record<SourceId, SourceStatus>>;
 }
 ```
 
@@ -193,13 +258,13 @@ no allocation.
 Why `Series[]` segments per quantity: Open-Meteo gives one 16-day segment, and tides arrive one
 file per day. `valueAt` picks the segment containing `t` (at most 16, scanned in order).
 
-### 3.3 Values at the cursor (`model/interp.js`)
+### 3.3 Values at the cursor (`model/interp.ts`)
 
 ```js
-valueAt(set: ForecastSet, q: Quantity, t: Instant): number | null
+valueAt(set: ForecastSet, q: QuantityId, t: Instant): number | null
 seriesAt(series: Series, t: Instant): number | null
 nextExtreme(set: ForecastSet, t: Instant): Extreme | null     // first extreme with e.t > t
-trendAt(set: ForecastSet, q: Quantity, t: Instant): "rising" | "falling" | null  // sign of the next step's change
+trendAt(set: ForecastSet, q: QuantityId, t: Instant): Trend | null  // sign of the next step's change
 ```
 
 Worked example, cursor at **3:15 PM, 2026-12-31** → `t = 1798758900000`:
@@ -230,7 +295,7 @@ Worked example, cursor at **3:15 PM, 2026-12-31** → `t = 1798758900000`:
 }
 ```
 
-`localStorage["biacwater:v1:open-meteo"]` — `{ "v": 1, "result": ProviderResult }`. `fetchedAt`
+`localStorage["biacwater:v1:openMeteo"]` — `{ "v": 1, "result": ProviderResult }`. `fetchedAt`
 inside the result decides its state: under 30 min `fresh`, 30 min – 24 h `stale`, older or
 unreadable → ignored. Bumping `v` retires old entries.
 
@@ -243,7 +308,7 @@ unreadable → ignored. Bumping `v` retires old entries.
 ```ts
 interface Provider {
   source: Source;
-  quantities: Quantity[];        // what it can supply
+  quantities: readonly QuantityId[];   // what it can supply
   load(days: DayKey[], ctx: { signal: AbortSignal; now: Instant }): Promise<ProviderResult>;
 }
 ```
@@ -292,7 +357,7 @@ selectors in §5.3 skip work.
 
 ## 5. View-model layer
 
-### 5.1 State and actions (`viewmodel/store.js`, `viewmodel/actions.js`)
+### 5.1 State and actions (`viewmodel/store.ts`, `viewmodel/actions.ts`)
 
 ```ts
 interface AppState {
@@ -321,14 +386,14 @@ Invariant checked by tests: `dayKeyOf(cursor) === day` and `cursor ∈ daySteps(
 
 ```ts
 interface HeroMetricVM {
-  id: string;                       // "tide", "wind", …
+  id: HeroMetricId;                 // keys of heroMetrics in metrics.ts
   label: string;                    // "Tide"
   value: string;                    // "4.2"  ("—" when missing)
   unit: string;                     // "ft"
   detail?: string;                  // "Next low 12:38 AM · 2.2 ft"
-  trend?: "rising" | "falling";
+  trend?: Trend;
   dirDeg?: number;                  // wind arrow rotation
-  status: "ok" | "stale" | "error" | "loading";
+  status: LoadState;
   asOf?: string;                    // "as of 7:42 AM" when stale
   sourceUrl: string;
 }
@@ -337,17 +402,17 @@ interface CursorVM { t: Instant; label: string; isNow: boolean; index: number; c
 interface DayVM    { day: DayKey; label: string; isToday: boolean; min: DayKey; max: DayKey; prev?: DayKey; next?: DayKey; }
 
 interface ChartVM {                  // drawing units: x 0–1000 across the day, y 0–100 top to bottom
-  id: string;
+  id: ChartId;
   paths: { d: string; role: "line" | "area" | "bars" | "gust" }[];
-  marks: { x: number; y: number; label: string; type: "high" | "low" }[];
+  marks: { x: number; y: number; label: string; type: ExtremeType }[];
   nightBands: { x0: number; x1: number }[];
   xTicks: { x: number; label: string }[];   // 12a 6a 12p 6p
   yTicks: { y: number; label: string }[];
   arrows?: { x: number; deg: number }[];    // wind direction, every 3 h
 }
 
-interface RowVM    { icon: "high" | "low"; time: string; value: string; }   // daily tides table
-interface SourceVM { name: string; url: string; compareUrl?: string; status: string; }
+interface RowVM    { type: ExtremeType; time: string; value: string; }   // daily tides table
+interface SourceVM { id: SourceId; name: string; url: string; compareUrl?: string; state: LoadState; }
 ```
 
 Example `selectHeroMetrics` output at 3:15 PM, 2026-12-31:
@@ -369,8 +434,8 @@ Example `selectHeroMetrics` output at 3:15 PM, 2026-12-31:
 ```ts
 selectDay(state, now): DayVM
 selectCursor(state, set): CursorVM
-selectHeroMetrics(state, set, ids?: string[]): HeroMetricVM[]   // ids picks a subset for a container
-selectChart(chartId, state, set): ChartVM                      // depends on day + set, NOT cursor
+selectHeroMetrics(state, set, ids?: readonly HeroMetricId[]): HeroMetricVM[]   // ids picks a subset for a container
+selectChart(id: ChartId, state, set): ChartVM                      // depends on day + set, NOT cursor
 selectCursorX(state): number                                   // 0–1000; the only thing a drag changes
 selectTideRows(state, set): RowVM[]
 selectSources(set): SourceVM[]
@@ -379,23 +444,25 @@ selectSources(set): SourceVM[]
 Drag cost: `selectChart` results are reused while only `cursor` changes; a drag step recomputes
 `selectCursorX` + `selectHeroMetrics` (a few index calculations), batched per animation frame.
 
-### 5.4 Registry (`model/metrics.js`) — the one place a metric is described
+### 5.4 Registry (`model/metrics.ts`) — the one place a metric is described
 
-```js
-export const heroMetrics = [
-  { id: "tide", label: "tide", quantity: "tideHeight", decimals: 1,
-    trend: true, detail: "nextExtreme" },
-  { id: "wind", label: "wind", quantity: "windSpeed", decimals: 0,
-    detail: ["windGust", "windDir"] },
-  { id: "temp", label: "air", quantity: "airTemp", decimals: 0 },
-];
-export const charts = [
-  { id: "tide", quantities: ["tideHeight"], style: "area", marks: "extremes", night: true },
-  { id: "wind", quantities: ["windSpeed", "windGust"], style: "bars", arrows: "windDir" },
-];
+```ts
+export const heroMetrics = {
+  tide: { label: "tideHeight", quantity: "tideHeight", decimals: 1, trend: true, detail: "nextExtreme" },
+  wind: { label: "windSpeed",  quantity: "windSpeed",  decimals: 0, detail: ["windGust", "windDir"] },
+  temp: { label: "airTemp",    quantity: "airTemp",    decimals: 0 },
+} as const satisfies Record<string, HeroMetricDef>;   // HeroMetricDef.quantity: QuantityId, so a typo fails to compile
+export type HeroMetricId = keyof typeof heroMetrics;
+
+export const charts = {
+  tide: { quantities: ["tideHeight"], style: "area", marks: "extremes", night: true },
+  wind: { quantities: ["windSpeed", "windGust"], style: "bars", arrows: "windDir" },
+} as const satisfies Record<string, ChartDef>;
+export type ChartId = keyof typeof charts;
 ```
 
-`label` is a key into `viewmodel/copy.js`; tests read the same keys.
+`label` is a key of `copy.ts` (typed, so it must exist); tests read the same keys. The view's
+`data-ids` attribute is parsed against `HeroMetricId` and unknown ids fail a test.
 
 ---
 
@@ -417,10 +484,10 @@ What the final layout looks like is in [PLAN: Next](../PLAN.md#next).
 
 | Change | Touch | Don't touch |
 |---|---|---|
-| New quantity from Open-Meteo (UV, visibility) | `Quantity` + unit in `types.js`; one mapping line + fixture in `open-meteo.js`; registry entry; copy key | service, store, selectors, views |
+| New quantity from Open-Meteo (UV, visibility) | one entry in `Quantities` (+ `Units` if new); one mapping line + fixture in `open-meteo.ts`; hero/chart registry entry; `copy.ts` entry (the compiler asks for it) | service, store, selectors, views |
 | New source (e.g. NWS as backup) | new provider file + fixture; add to `providers` in `app.js`; service picks the first provider that lists a quantity, the next one on error | model, view models, views |
 | "Measured now" from NOAA | `NoaaObservedProvider` returning a 1-point `Series` per quantity + `kind: "observed"` on `Series` | selectors only add a detail line |
-| °C switch | `format.js` + a `units` field in `AppState` | model, service |
+| °C switch | `format.ts` + a `units` field in `AppState` | model, service |
 | Go/no-go verdict | one selector `selectVerdict(state, set, thresholds)` | everything else |
 
 ---
@@ -438,3 +505,5 @@ What the final layout looks like is in [PLAN: Next](../PLAN.md#next).
 - `actions: selectDay keeps wall-clock time; clamps to +15; tick rolls midnight when followNow`
 - `selectors: hero metrics at 3:15 PM on the fixture equal the expected strings`
 - `layers: no import crosses the layer table`
+- `enums: every QuantityId has copy, a unit whose Dimension has a formatter, and a Series in the fixtures` (the compiler covers copy; this checks the fixtures)
+- `gate: tsc --noEmit passes with strict settings`
