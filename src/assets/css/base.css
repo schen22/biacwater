@@ -2,17 +2,25 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--ink);
-  font-family: Georgia, "Times New Roman", serif;
-  line-height: 1.6;
+  font-family: var(--font);
+  font-size: var(--text-m);
+  font-weight: var(--weight);
+  line-height: 1.5;
 }
 
 main {
-  max-inline-size: var(--measure);
+  max-inline-size: var(--page-max);
   margin-inline: auto;
   padding: var(--space-m) var(--space-s) var(--space-l);
 }
 
+h1 { font-size: var(--text-l); font-weight: var(--weight-strong); margin: 0 0 var(--space-s); }
+h2 { font-size: var(--text-m); font-weight: var(--weight-strong); margin: 0; }
+
 a { color: var(--accent); }
+
+/* Numbers never jiggle while the cursor moves (design system §2). */
+.num, data, output { font-variant-numeric: tabular-nums; }
 
 :focus-visible {
   outline: 2px solid var(--accent);
