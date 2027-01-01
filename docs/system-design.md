@@ -462,7 +462,7 @@ view doesn't mark the view's tide as `error`.
 |---|---|---|
 | Open-Meteo slower than 5 s | `error: timeout` (or `stale` if cached) | Weather metrics: "Couldn't load forecast" + Retry + source link |
 | Open-Meteo returns unexpected JSON | `error: parse` | Same |
-| Tide file 404 (past the build's year) | tide `error` | "No tide data for this date" |
+| Tide file 404 (past the build's year) | tide `error` | "No forecast for this date" |
 | Offline, cache within 24 h | `stale` | Numbers + "as of 7:42 AM" |
 | `localStorage` full or blocked | cache skipped | Nothing; the page works without it |
 
@@ -523,10 +523,10 @@ interface ChartVM {                                          // handed to uPlot 
   timeRange: TimeRange;
   title: string;                                             // "Tide · ft"
   series: { type: NumberTypeId; style: "area" | "bars" | "line"; color: ColorToken; points: readonly [Instant, number | null][] }[];
-  marks: { t: Instant; value: number; label: string }[];     // "HIGH · 5:46 PM / 6.2"
+  marks: { t: Instant; value: number; label: string }[];     // "High · 5:46 PM · 6.2 ft"
   arrows?: { t: Instant; rotateDeg: number }[];              // wind direction, every 3 h
   night: { start: Instant; end: Instant }[];                 // from daylight
-  yRange: [number, number];                                  // stable across days (tide includes 0)
+  yRange: [number, number];                                  // fixed per chart (tide includes 0), widened only past it
   now?: Instant;                                             // the "now" line, when now is inside timeRange
   status: Status;
   sourceUrl: string;

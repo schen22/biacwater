@@ -52,7 +52,7 @@ Multi-day views (3d / 7d / 14d) · custom start and end times · go/no-go verdic
 | Tide | 15 min (NOAA) | as is |
 | Temperature | 1 h | linear interpolation |
 | Precipitation | 1 h | the total for the hour ending at the next reading |
-| Sky | 1 h | the last reading, held |
+| Sky | 1 h | the reading for the hour ending at the next reading (as precipitation) |
 
 ## Success criteria
 
@@ -79,4 +79,5 @@ Multi-day views (3d / 7d / 14d) · custom start and end times · go/no-go verdic
   retry. The other cards still work.
 - Open-Meteo down but a previous response is cached in the browser → show it, labelled
   "as of <time>".
-- No data for a date or time → "No forecast for this date" or "—", never a stale number.
+- No data for a date → "No forecast for this date"; for one time → "—" with "No forecast for this
+  time" on hover/focus. Never a stale number.

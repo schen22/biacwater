@@ -23,8 +23,8 @@ What to build: [PRD](prd.md). How: [system design](docs/system-design.md).
   tested on a fixture saved from the real API response.
 - Design-system checks in the gate from milestone 1 ([design system: Checks](docs/design-system.md#checks-in-npm-run-gate));
   `/components/` fixture page once the first two components exist.
-- Next-tide detail and tide-table times: say "tomorrow" (or the date) when the tide isn't on the
-  cursor's day; today "Next high 7:04 AM" after 7 PM doesn't.
+- Next-tide detail: show the date when the next tide is outside the selected day
+  ([design system: Time](docs/design-system.md#5-time)).
 - Footer credits: each data source by name with a link (NOAA Tides & Currents, Open-Meteo —
   its CC BY 4.0 licence asks for attribution), and "Built with Claude".
 - Measure against [PRD: Performance targets](prd.md#performance-targets-measure-then-re-evaluate-not-a-blocker).
@@ -92,3 +92,6 @@ None.
   `HeroMetricVM` drops `forecast`: views get formatted text only.
 - 2026-12-31 · No Cloudflare deploy until Sarah confirms the milestone (one skeleton deploy went out
   before this rule). Pushing reviewed commits to GitHub continues: with no Git integration it deploys nothing.
+- 2026-12-31 · Doc conflicts settled (Sarah: "all"): sky uses hour-ending (PRD updated); chart y range
+  fixed, widened only past it; marks "High · 5:46 PM · 6.2 ft"; dates shown only for times outside the
+  selected day; "No forecast for this date" (empty day) / "…for this time" (one value).

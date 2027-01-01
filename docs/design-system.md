@@ -44,15 +44,17 @@ tokens file wins and this page gets corrected.
 - Pacific always, through `formatTime` only: "4:12 PM" (clock), "Thu, Dec 31" (day),
   "Wed, Dec 30 · 4:12 PM" (full).
 - Chart axes: "12a 3a 6a 9a 12p 3p 6p 9p".
-- Any time not on today's date shows the date too.
+- Any time outside the selected day shows its date too ("Next high Fri, Jan 1 · 7:04 AM");
+  times inside it don't, since the date bar already says which day it is.
 - On the fall-back DST day, the repeated hour says PDT / PST.
 
 ## 6. Chart anatomy (one `TimeChart` component, drawn with uPlot)
 
 - Title with unit ("Tide · ft", "Wind · kt").
 - x axis: the selected `timeRange`, ticks every 3 wall-clock hours.
-- y range fixed per chart, not per day (tide includes 0), so days compare at a glance.
-- High/low marks labelled "HIGH · 5:46 PM / 6.2"; if two labels collide, the later one moves below
+- y range fixed per chart, not per day (tide includes 0), so days compare at a glance; widened
+  only when the data goes past it (a 35 kt gust is never cut off).
+- High/low marks labelled "High · 5:46 PM · 6.2 ft" (units per §2); if two labels collide, the later one moves below
   its point.
 - Night shaded from `daylight`; "now" is a thin solid line, the cursor a dashed line.
 - Missing data is a gap, never a line drawn across it.
