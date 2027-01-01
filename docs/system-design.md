@@ -611,9 +611,10 @@ export type ChartId = keyof typeof Charts;
 - Containers (summary card, phone strip, hover card) list hero-metric slots with
   `data-ids="tide,wind,windGust"`; which metrics and in what order is markup, not code. Unknown ids
   fail a test.
-- **Charts: uPlot** (23 KB gzipped, checked; Chart.js was 64 KB). `renderChart(el, vm)` turns a
-  `ChartVM` into uPlot data (x in seconds) and options; colours are read from the CSS tokens at start.
-  All charts share one cursor (`cursor.sync`); the hover card shows `CursorVM.rows`, so values come
+- **Charts: uPlot** (23 KB gzipped, checked; Chart.js was 64 KB). `timeChart.mount(el).render(vm)` turns a
+  `ChartVM` into uPlot data (x in seconds, `null` gaps kept) and options, skipping unchanged view models;
+  colours are read from the CSS tokens and re-read on a theme change (charts rebuilt). The store's one
+  cursor draws a dashed DOM line over every chart; the hover card shows `CursorVM.rows`, so values come
   from `valueAt` (exact to the minute), not from uPlot's nearest point.
 - The cursor is also a native range input (`min`/`max` from `timeRange`, one-minute `step`,
   `aria-valuetext`); pointer drag and keys both call `moveCursor`. Charts are canvas, so the range

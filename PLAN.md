@@ -25,6 +25,12 @@ What to build: [PRD](prd.md). How: [system design](docs/system-design.md).
   `/components/` fixture page once the first two components exist.
 - Next-tide detail: show the date when the next tide is outside the selected day
   ([design system: Time](docs/design-system.md#5-time)).
+- From the M4 reviews (deferred): one Retry + source link per card, not per metric/table; refetch when
+  a tab becomes visible again; wind chart text alternative; a test that every `data-ids` list in the
+  markup parses; browser check needs live Open-Meteo for the charts (fails offline — stub it or
+  report network separately); source lookup duplicated in time-chart.ts and hero-metric.ts.
+- Sarah's visual sign-off on M4: mark labels on phones, arrows vs tall gusts, slider vs chart x axes,
+  hover-card size, night shading and colours in both themes.
 - Footer credits: each data source by name with a link (NOAA Tides & Currents, Open-Meteo —
   its CC BY 4.0 licence asks for attribution), and "Built with Claude".
 - Measure against [PRD: Performance targets](prd.md#performance-targets-measure-then-re-evaluate-not-a-blocker).
