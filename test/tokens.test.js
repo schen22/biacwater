@@ -41,12 +41,23 @@ test("tokens: both dark-theme blocks match", () => {
   assert.deepEqual(darkAttr, darkMedia);
 });
 
+// Named colours (red, white…): in a colour property, every word left after removing var(…) must be
+// a non-colour keyword.
+const colourProp = /(?:^|[\s{;])(color|background(?:-color)?|fill|stroke|border(?:-(?:top|right|bottom|left|block|inline|start|end))*(?:-color)?|outline(?:-color)?|box-shadow|text-decoration(?:-color)?|caret-color|accent-color)\s*:\s*([^;]+)/;
+const okWords = new Set(["transparent", "currentcolor", "inherit", "initial", "unset", "revert", "none", "solid", "dashed", "dotted", "double", "auto", "thin", "medium", "thick", "inset", "important", "underline", "overline", "line-through", "wavy"]);
+function namedColour(line) {
+  const m = colourProp.exec(line);
+  if (!m) return false;
+  const words = m[2].replace(/var\([^)]*\)/g, "").match(/[a-z][a-z-]*/gi) ?? [];
+  return words.some((w) => !okWords.has(w.toLowerCase()) && !/^(px|rem|em|%|ch|vh|vw)$/.test(w));
+}
+
 test("tokens: no colour values or font sizes outside tokens.css", () => {
   const files = readdirSync(cssDir, { recursive: true }).filter((f) => f.endsWith(".css") && f !== "tokens.css");
   const bad = [];
   for (const f of files) {
     readFileSync(join(cssDir, f), "utf8").split("\n").forEach((line, i) => {
-      if (/#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/.test(line)) bad.push(`${f}:${i + 1} colour`);
+      if (/#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/.test(line) || namedColour(line)) bad.push(`${f}:${i + 1} colour`);
       if (/font-size:\s*(?![\s]|var\()/.test(line)) bad.push(`${f}:${i + 1} font-size`);
     });
   }
