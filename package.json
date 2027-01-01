@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "eleventy",
-    "serve": "eleventy --serve",
+    "serve": "TIDES_SOURCE=${TIDES_SOURCE:-fixtures} eleventy --serve",
     "test": "node --test test/*.test.js test/unit/**/*.test.ts",
     "gate": "scripts/gate.sh",
     "gate:fast": "scripts/gate-fast.sh",

@@ -7,7 +7,7 @@ trap 'rm -rf "$out"' EXIT
 
 npx tsc -p . > "$out/tsc.log" 2>&1; tsc=$?
 [ $tsc -eq 0 ] && echo "tsc: ok" || { echo "tsc: $(grep -c 'error TS' "$out/tsc.log") errors"; head -5 "$out/tsc.log"; }
-npx @11ty/eleventy --output="$out/site" --quiet > "$out/build.log" 2>&1; build=$?
+TIDES_SOURCE=fixtures npx @11ty/eleventy --output="$out/site" --quiet > "$out/build.log" 2>&1; build=$?
 tail -1 "$out/build.log"
 [ $build -eq 0 ] || echo "build: FAILED"
 echo "md in output: $(find "$out/site" -name '*.md' | wc -l | tr -d ' ')"

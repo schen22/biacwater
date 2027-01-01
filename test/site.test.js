@@ -12,7 +12,7 @@ const out =
   process.env.SITE_OUT ??
   (() => {
     const dir = join(mkdtempSync(join(tmpdir(), "site-")), "site");
-    execSync(`npx @11ty/eleventy --output=${dir}/ --quiet`, { stdio: "ignore" });
+    execSync(`npx @11ty/eleventy --output=${dir}/ --quiet`, { stdio: "ignore", env: { ...process.env, TIDES_SOURCE: "fixtures" } });
     return dir;
   })();
 const pages = readdirSync(out, { recursive: true })
