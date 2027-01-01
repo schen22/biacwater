@@ -7,11 +7,13 @@ site=${1:?built site dir}
 chrome=${CHROME_PATH:-"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"}
 [ -x "$chrome" ] || { echo "browser: skipped (no Chrome)"; exit 0; }
 port=8392
+if curl -s -o /dev/null --max-time 2 "http://127.0.0.1:$port/"; then echo "browser: FAILED port $port already in use"; exit 1; fi
 tmp=$(mktemp -d)
 python3 -I -m http.server $port --bind 127.0.0.1 --directory "$site" > /dev/null 2>&1 &
 server=$!
 trap 'kill $server 2>/dev/null; wait $server 2>/dev/null; rm -rf "$tmp"' EXIT
 for _ in $(seq 1 20); do curl -s -o /dev/null "http://127.0.0.1:$port/" && break; sleep 0.25; done
+kill -0 $server 2>/dev/null || { echo "browser: FAILED local server did not start"; exit 1; }
 "$chrome" --headless=new --disable-gpu --no-first-run --no-default-browser-check \
   --user-data-dir="$tmp/profile" --enable-logging=stderr --v=0 \
   --virtual-time-budget=8000 --timeout=20000 --dump-dom "http://127.0.0.1:$port/" \
