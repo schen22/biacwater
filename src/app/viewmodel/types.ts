@@ -44,6 +44,9 @@ export interface DayStats {
   readonly rainChanceMax: number | null;
   readonly tempHigh: number | null;
   readonly tempLow: number | null;
+  /** "Feels like" (apparent temperature) high and low. */
+  readonly feelsHigh: number | null;
+  readonly feelsLow: number | null;
   /** The most severe condition of the day. */
   readonly sky: Sky | null;
   readonly windMin: number | null;

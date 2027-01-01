@@ -188,6 +188,7 @@ function statsIn(set: ForecastSet, start: Instant, end: Instant): DayStats {
 
   const rain = values("precipitationAmount", hours);
   const temperature = values("temperature");
+  const feels = values("apparentTemperature");
   const wind = values("wind");
   const sky = (forecastsIn(set, "sky", hours) as readonly CategoryForecast[])
     .flatMap((f) => (f.value === null ? [] : [f.value as Sky]))
@@ -203,6 +204,8 @@ function statsIn(set: ForecastSet, start: Instant, end: Instant): DayStats {
     rainChanceMax: most(values("precipitationChance", hours)),
     tempHigh: most(temperature),
     tempLow: least(temperature),
+    feelsHigh: most(feels),
+    feelsLow: least(feels),
     sky,
     windMin: least(wind),
     windMax: most(wind),
@@ -220,10 +223,12 @@ export const selectDayStats = (set: ForecastSet, { start, end }: TimeRange): Day
 const daySummary = lastCall((set: ForecastSet, start: Instant, end: Instant, nowMinute: Instant): DaySummaryVM => {
   const s = dayStats(set, start, end);
   const highLow = s.tempHigh === null ? NO_VALUE : `${withUnit("temperature", s.tempHigh)} / ${withUnit("temperature", s.tempLow)}`;
+  const feelsLike = s.feelsHigh === null ? NO_VALUE : `${withUnit("apparentTemperature", s.feelsHigh)} / ${withUnit("apparentTemperature", s.feelsLow)}`;
   return {
     items: [
       { label: dayLabels.rain, value: withUnit("precipitationAmount", s.rainTotal) },
       { label: dayLabels.highLow, value: highLow },
+      { label: dayLabels.feelsLike, value: feelsLike },
       { label: dayLabels.sky, value: s.sky === null ? NO_VALUE : skyWords[s.sky] },
       { label: dayLabels.wind, value: formatRange("wind", s.windMin, s.windMax) },
       { label: dayLabels.gusts, value: s.gustMax === null ? NO_VALUE : upTo(withUnit("windGust", s.gustMax)) },
@@ -248,6 +253,8 @@ const SkyIcons = {
 function chartSummary(id: ChartId, s: DayStats): string | undefined {
   switch (id) {
     case "tide": return undefined;
+    case "humidity":
+      return s.humidityMax === null ? undefined : chartSummaries.humidity(formatRange("humidity", s.humidityMin, s.humidityMax));
     case "temperature":
       return s.tempHigh === null ? undefined : chartSummaries.temperature(withUnit("temperature", s.tempHigh), withUnit("temperature", s.tempLow));
     case "precipitation":
@@ -357,6 +364,7 @@ const charts: Record<ChartId, typeof buildChart> = {
   tide: lastCall(buildChart),
   wind: lastCall(buildChart),
   temperature: lastCall(buildChart),
+  humidity: lastCall(buildChart),
   precipitation: lastCall(buildChart),
 };
 

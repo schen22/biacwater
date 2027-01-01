@@ -5,7 +5,7 @@ import type { HeroMetricId, ChartId } from "../model/presentation.ts";
 export const NO_VALUE = "—";
 
 export const metricLabels: Record<HeroMetricId, string> = {
-  tide: "Tide", wind: "Wind", windGust: "Gusts", windDirection: "Direction", temperature: "Temperature",
+  tide: "Tide", wind: "Wind", windGust: "Gusts", windDirection: "Direction", temperature: "Temperature", humidity: "Humidity",
   precipitationChance: "Chance of rain", precipitationAmount: "Rain", sky: "Sky", daylight: "Daylight",
 };
 
@@ -29,7 +29,7 @@ export const unitWords: Record<UnitId, readonly [string, string]> = {
 };
 
 export const chartTitles: Record<ChartId, string> = {
-  tide: "Tide", wind: "Wind & gusts", temperature: "Temperature", precipitation: "Rain",
+  tide: "Tide", wind: "Wind & gusts", temperature: "Temperature", humidity: "Humidity", precipitation: "Rain",
 };
 
 export const tideWords = { highTide: "High", lowTide: "Low" } as const;
@@ -37,7 +37,7 @@ export const tideColumns = ["Tide", "Time", "Height"] as const;
 
 /** The day summary's labels, in screen order. */
 export const dayLabels = {
-  rain: "Rain", highLow: "High / low", sky: "Sky", wind: "Wind", gusts: "Gusts", humidity: "Humidity",
+  rain: "Rain", highLow: "High / low", feelsLike: "Feels like", sky: "Sky", wind: "Wind", gusts: "Gusts", humidity: "Humidity",
 } as const;
 
 /** The 3-hour table: its title and column headers, in screen order. */
@@ -61,6 +61,7 @@ export const chartSummaries = {
   temperature: (high: string, low: string): string => `High ${high} · Low ${low}`,
   precipitation: (total: string, chance?: string): string => `Total ${total}${chance ? ` · chance up to ${chance}` : ""}`,
   wind: (range: string, gust?: string): string => `${range}${gust ? ` · gusts ${upTo(gust)}` : ""}`,
+  humidity: (range: string): string => `Daytime ${range}`,
 } as const;
 
 export const words = {

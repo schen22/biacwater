@@ -29,16 +29,16 @@ values=$(printf '%s' "$body" | grep -oE 'class="day-table-value[^"]*"[^>]*>[^<]+
 grep -q 'class="day-table-updated[^"]*"[^>]*>[^<]*Updated' "$tmp/dom.html" || bad="$bad update-line"
 # All four hover cards are open on load.
 cards=$(grep -oE '<div class="hover-card"[^>]*>' "$tmp/dom.html" | grep -vc 'hidden')
-[ "$cards" -ge 4 ] || bad="$bad hover-cards=$cards"
+[ "$cards" -ge 5 ] || bad="$bad hover-cards=$cards"
 grep -qE '>[^<]*(undefined|NaN)[^<]*<' "$tmp/dom.html" && bad="$bad undefined-or-NaN"
 canvases=$(grep -o '<canvas' "$tmp/dom.html" | wc -l | tr -d ' ')
-[ "$canvases" -ge 4 ] || bad="$bad charts=$canvases"
+[ "$canvases" -ge 5 ] || bad="$bad charts=$canvases"
 # Each chart's slider is lined up with its plot area (offset = the y axis width, set by the script).
 aligned=$(grep -oE '<input class="cursor-range"[^>]*style="[^"]*margin-inline-start: [1-9][0-9]*px' "$tmp/dom.html" | wc -l | tr -d ' ')
-[ "$aligned" -ge 4 ] || bad="$bad sliders-aligned=$aligned"
+[ "$aligned" -ge 5 ] || bad="$bad sliders-aligned=$aligned"
 # Each chart card links its data source.
 links=$(grep -o 'data-slot="name" href="https' "$tmp/dom.html" | wc -l | tr -d ' ')
-[ "$links" -ge 4 ] || bad="$bad source-links=$links"
+[ "$links" -ge 5 ] || bad="$bad source-links=$links"
 errors=$(grep -E 'CONSOLE.*(Uncaught|Error)' "$tmp/chrome.log" | head -2)
 [ -z "$errors" ] || bad="$bad console-error"
 if [ -z "$bad" ]; then echo "browser: ok ($rows table rows, $cards hover cards, $canvases charts, $aligned sliders aligned)"; exit 0; fi

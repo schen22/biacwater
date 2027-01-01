@@ -15,6 +15,7 @@ export const HeroMetrics = {
   windGust:            { icon: "gust" },
   windDirection:       { icon: "arrow" },
   temperature:         { icon: "thermometer" },
+  humidity:            { icon: "drop" },
   precipitationChance: { icon: "drop" },
   precipitationAmount: { icon: "rain" },
   sky:                 { icon: "cloud" },
@@ -46,6 +47,7 @@ export const Charts = {
   tide:          { series: [{ type: "tide", style: "area", color: "tide" }], marks: ["highTide", "lowTide"], night: true, yRange: [-2, 10] },
   wind:          { series: [{ type: "wind", style: "bars", color: "wind" }, { type: "windGust", style: "line", color: "gust" }], arrows: "windDirection", night: true, yRange: [0, 30] },
   temperature:   { series: [{ type: "temperature", style: "line", color: "temp" }], night: true, yRange: [30, 100], fit: { pad: 2, step: 5, minSpan: 10 } },
+  humidity:      { series: [{ type: "humidity", style: "line", color: "humidity" }], night: true, yRange: [0, 100] },
   precipitation: { series: [{ type: "precipitationAmount", style: "bars", color: "precip" }], yRange: [0, 0.5], fit: { pad: 0.01, step: 0.05, minSpan: 0.1, floor: 0 } },
 } as const satisfies Record<string, ChartDef>;
 

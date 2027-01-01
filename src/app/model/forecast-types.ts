@@ -26,6 +26,7 @@ export const ForecastTypes = {
   highTide:            { kind: "number",   unit: "feet",       decimals: 1, between: "none",         source: "noaa" },
   lowTide:             { kind: "number",   unit: "feet",       decimals: 1, between: "none",         source: "noaa" },
   temperature:         { kind: "number",   unit: "fahrenheit", decimals: 0, between: "line",         source: "openMeteo" },
+  apparentTemperature: { kind: "number",   unit: "fahrenheit", decimals: 0, between: "line",         source: "openMeteo" },
   humidity:            { kind: "number",   unit: "percent",    decimals: 0, between: "line",         source: "openMeteo" },
   precipitationChance: { kind: "number",   unit: "percent",    decimals: 0, between: "hourEnding",   source: "openMeteo" },
   precipitationAmount: { kind: "number",   unit: "inches",     decimals: 2, between: "hourEnding",   source: "openMeteo" },

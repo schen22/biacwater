@@ -25,7 +25,7 @@ const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
 // [foreground, background, minimum] — §9: text 4.5, graphics and focus 3.0.
 const pairs = [
   ...["--ink", "--muted", "--accent", "--stale", "--error"].flatMap((fg) => [[fg, "--bg", 4.5], [fg, "--surface", 4.5]]),
-  ...["--line", "--c-tide", "--c-wind", "--c-gust", "--c-temp", "--c-precip"].flatMap((fg) => [[fg, "--bg", 3], [fg, "--surface", 3]]),
+  ...["--line", "--c-tide", "--c-wind", "--c-gust", "--c-temp", "--c-precip", "--c-humidity"].flatMap((fg) => [[fg, "--bg", 3], [fg, "--surface", 3]]),
 ];
 
 for (const [name, theme] of [["light", light], ["dark", dark]]) {

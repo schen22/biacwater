@@ -52,7 +52,7 @@ function start(root: Element): void {
   // One hover card per chart: while the cursor is in use, every chart shows its value at that time.
   const cardEl = find(".hover-card");
   const blankCard = cardEl.cloneNode(true) as HTMLElement;
-  const charts = (["tide", "wind", "temperature", "precipitation"] as const).map((id, i) => ({
+  const charts = (["tide", "wind", "temperature", "humidity", "precipitation"] as const).map((id, i) => ({
     id,
     card: hoverCard.mount(i === 0 ? cardEl : (blankCard.cloneNode(true) as HTMLElement), template),
     view: timeChart.mount(find(`[data-chart="${id}"]`), (t) => {

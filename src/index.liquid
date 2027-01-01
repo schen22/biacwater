@@ -22,6 +22,10 @@ layout: base.liquid
       {% include "components/time-chart.liquid" %}
     </section>
     <section class="card">
+      {% assign chart = "humidity" %}{% assign heading = "Humidity" %}
+      {% include "components/time-chart.liquid" %}
+    </section>
+    <section class="card">
       {% assign chart = "precipitation" %}{% assign heading = "Rain" %}
       {% include "components/time-chart.liquid" %}
     </section>

@@ -48,9 +48,9 @@ test("selectors: hero metrics format value, unit, trend, detail and status", () 
   });
   assert.deepEqual(rows.map((r) => [r.text.label, r.text.value, r.text.unit]).slice(1), [
     ["Wind", "5", "\u2009kt"], ["Gusts", "7", "\u2009kt"], ["Direction", "E", ""], ["Temperature", "55", "°F"],
-    ["Chance of rain", "20", "%"], ["Rain", "0.60", "\u2009in"], ["Sky", "Partly cloudy", ""], ["Daylight", "Day", ""],
+    ["Humidity", "—", ""], ["Chance of rain", "20", "%"], ["Rain", "0.60", "\u2009in"], ["Sky", "Partly cloudy", ""], ["Daylight", "Day", ""],
   ]);
-  assert.equal(rows[8]!.text.detail, "Sunrise 7:23 AM · Sunset 5:00 PM");
+  assert.equal(rows[9]!.text.detail, "Sunrise 7:23 AM · Sunset 5:00 PM");
   assert.equal(selectHeroMetrics(state, set, asInstant(at(15, 15) + 20_000)), rows, "same inputs, same result");
   const empty = selectHeroMetrics(state, { ...set, forecasts: {} }, at(15, 15), ["tide", "sky"]);
   assert.deepEqual(empty.map((r) => r.text), [
@@ -234,6 +234,7 @@ const dayReadings: ForecastSet["forecasts"] = {
   precipitationAmount: [num("precipitationAmount", at(0), 1), num("precipitationAmount", at(10), 0.1), num("precipitationAmount", at(24), 0.14)],
   precipitationChance: [num("precipitationChance", at(0), 90), num("precipitationChance", at(10), 60), num("precipitationChance", at(11), null)],
   temperature: [num("temperature", at(5), 46), num("temperature", at(14), 55)],
+  apparentTemperature: [num("apparentTemperature", at(5), 42), num("apparentTemperature", at(14), 54)],
   sky: [cat("sky", at(0), "thunder"), cat("sky", at(9), "cloudy"), cat("sky", at(10), "rain"), cat("sky", at(11), "unknown"), cat("sky", at(12), "clear")],
   wind: [num("wind", at(5), 2), num("wind", at(14), 9)],
   windGust: [num("windGust", at(5), 4), num("windGust", at(14), 19)],
@@ -242,11 +243,11 @@ const dayReadings: ForecastSet["forecasts"] = {
 };
 const daySet: ForecastSet = { forecasts: dayReadings, status: set.status };
 
-test("day stats: rain total, high/low, most severe sky, wind range, max gust, daytime humidity range", () => {
+test("day stats: rain total, high/low, feels like, most severe sky, wind range, max gust, daytime humidity range", () => {
   const range = dayRange(today, 1);
   const stats = selectDayStats(daySet, range);
   assert.deepEqual({ ...stats, rainTotal: Number(stats.rainTotal!.toFixed(2)) }, {
-    rainTotal: 0.24, rainChanceMax: 60, tempHigh: 55, tempLow: 46, sky: "rain",
+    rainTotal: 0.24, rainChanceMax: 60, tempHigh: 55, tempLow: 46, feelsHigh: 54, feelsLow: 42, sky: "rain",
     windMin: 2, windMax: 9, gustMax: 19, humidityMin: 55, humidityMax: 80,
   });
   assert.equal(selectDayStats(daySet, dayRange(today, 1)), stats, "memoised on the set and the range");
@@ -257,6 +258,7 @@ test("day stats: rain total, high/low, most severe sky, wind range, max gust, da
     items: [
       { label: "Rain", value: "0.24\u2009in" },
       { label: "High / low", value: "55°F / 46°F" },
+      { label: "Feels like", value: "54°F / 42°F" },
       { label: "Sky", value: "Rain" },
       { label: "Wind", value: "2–9\u2009kt" },
       { label: "Gusts", value: "to 19\u2009kt" },
@@ -276,11 +278,11 @@ test("day stats: null for missing data; the hour ending at the range start is ex
     },
   };
   assert.deepEqual(selectDayStats(edge, range), {
-    rainTotal: null, rainChanceMax: null, tempHigh: null, tempLow: null, sky: "unknown",
+    rainTotal: null, rainChanceMax: null, tempHigh: null, tempLow: null, feelsHigh: null, feelsLow: null, sky: "unknown",
     windMin: null, windMax: null, gustMax: null, humidityMin: null, humidityMax: null,
   });
   const empty = selectDaySummary(state, { ...set, forecasts: {} }, at(15, 15));
-  assert.deepEqual(empty.items.map((i) => i.value), ["—", "—", "—", "—", "—", "—"]);
+  assert.deepEqual(empty.items.map((i) => i.value), Array(7).fill("—"));
   assert.deepEqual(empty.status, { state: "fresh", note: "No forecast for this date" });
 });
 

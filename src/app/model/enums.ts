@@ -60,7 +60,7 @@ export const Icons = {
 export type IconId = keyof typeof Icons;
 
 export const ChartColors = {
-  tide: "--c-tide", wind: "--c-wind", gust: "--c-gust", temp: "--c-temp", precip: "--c-precip",
+  tide: "--c-tide", wind: "--c-wind", gust: "--c-gust", temp: "--c-temp", precip: "--c-precip", humidity: "--c-humidity",
 } as const satisfies Record<string, `--${string}`>;
 export type ColorToken = keyof typeof ChartColors;
 

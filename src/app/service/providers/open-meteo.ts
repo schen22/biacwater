@@ -13,6 +13,7 @@ export const fields = {
   windGust:            { group: "minutely_15", fields: ["wind_gusts_10m"] },
   windDirection:       { group: "minutely_15", fields: ["wind_direction_10m"] },
   temperature:         { group: "hourly",      fields: ["temperature_2m"] },
+  apparentTemperature: { group: "hourly",      fields: ["apparent_temperature"] },
   humidity:            { group: "hourly",      fields: ["relative_humidity_2m"] },
   precipitationChance: { group: "hourly",      fields: ["precipitation_probability"] },
   precipitationAmount: { group: "hourly",      fields: ["precipitation"] },
