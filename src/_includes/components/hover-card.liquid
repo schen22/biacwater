@@ -1,7 +1,7 @@
-{%- comment %} HoverCard (docs/design-system.md §7): moved over the chart in use by view/hover-card.ts. {% endcomment -%}
+{%- comment %} HoverCard (docs/design-system.md §7): app.ts clones it once per chart; view/hover-card.ts places each over its plot. {% endcomment -%}
 <div class="hover-card" inert hidden>
   <p class="hover-card-time num" data-slot="time"></p>
-  {%- comment %} Only the chart in use: the summary card already shows every metric at the cursor. {% endcomment %}
+  {%- comment %} Each copy shows only its own chart's values. {% endcomment %}
   <div class="hover-card-rows" data-for="tide" data-ids="tide"></div>
   <div class="hover-card-rows" data-for="wind" data-ids="wind,windGust,windDirection"></div>
   <div class="hover-card-rows" data-for="temperature" data-ids="temperature"></div>

@@ -48,9 +48,12 @@ function start(root: Element): void {
   const template = find<HTMLTemplateElement>("#hero-metric");
   const hero = heroMetric.mount(find(".hero-list"), template);
   const summaryTime = find(".summary-time");
-  const card = hoverCard.mount(find(".hover-card"), template);
-  const charts = (["tide", "wind", "temperature", "precipitation"] as const).map((id) => ({
+  // One hover card per chart: while the cursor is in use, every chart shows its value at that time.
+  const cardEl = find(".hover-card");
+  const blankCard = cardEl.cloneNode(true) as HTMLElement;
+  const charts = (["tide", "wind", "temperature", "precipitation"] as const).map((id, i) => ({
     id,
+    card: hoverCard.mount(i === 0 ? cardEl : (blankCard.cloneNode(true) as HTMLElement), template),
     view: timeChart.mount(find(`[data-chart="${id}"]`), (t) => {
       hoverOn = id;
       scrub(moveCursor(store.get(), t));
@@ -70,7 +73,7 @@ function start(root: Element): void {
       },
     }),
   }] : []);
-  /** The chart the hover card is over; undefined while it is closed. */
+  /** The chart last in use; undefined while the hover cards are closed. */
   let hoverOn: (typeof charts)[number]["id"] | undefined;
   let frame: number | undefined;
   find("[data-datum]").textContent = words.datum;
@@ -86,7 +89,7 @@ function start(root: Element): void {
   }
   function close(): void {
     hoverOn = undefined;
-    card.hide();
+    for (const { card } of charts) card.hide();
   }
 
   function render(): void {
@@ -105,16 +108,17 @@ function start(root: Element): void {
     for (const { input } of sliders) input.render(summary);
     // The summary's numbers are for the cursor's time: say which time.
     fillSlots(summaryTime, { time: { text: words.conditionsAt(summary.label) } });
-    const cursor = selectCursor(state, set, card.idsFor(hoverOn ?? "tide"), t);
-    for (const { id, view } of charts) {
+    for (const { id, view, card } of charts) {
       view.render(selectChart(id, state, set, t));
-      view.setCursor(cursor.t);
+      view.setCursor(summary.t);
+      const x = hoverOn === undefined ? undefined : view.xOf(summary.t);
+      if (x === undefined) {
+        card.hide();
+        continue;
+      }
+      card.render(selectCursor(state, set, card.idsFor(id), t), id);
+      card.show(view.plot, x);
     }
-    const over = charts.find(({ id }) => id === hoverOn)?.view;
-    const x = over?.xOf(cursor.t);
-    if (!over || x === undefined) return card.hide();
-    card.render(cursor, hoverOn ?? "tide");
-    card.show(over.plot, x);
   }
   const load = () => service.load(selectTimeRange(store.get()), render);
 
