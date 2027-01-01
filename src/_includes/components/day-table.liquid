@@ -6,9 +6,12 @@
       <table>
         <thead>
           <tr>
-            {%- for c in (0..4) %}
-            <th scope="col" data-slot="col{{ c }}"></th>
-            {%- endfor %}
+            {%- comment %} Each data column links to its chart below. {% endcomment %}
+            <th scope="col" data-slot="col0"></th>
+            <th scope="col"><a class="day-table-col-link" href="#chart-tide" data-slot="col1"></a></th>
+            <th scope="col"><a class="day-table-col-link" href="#chart-wind" data-slot="col2"></a></th>
+            <th scope="col"><a class="day-table-col-link" href="#chart-temperature" data-slot="col3"></a></th>
+            <th scope="col"><a class="day-table-col-link" href="#chart-precipitation" data-slot="col4"></a></th>
           </tr>
         </thead>
         <tbody>

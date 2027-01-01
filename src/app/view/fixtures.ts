@@ -40,7 +40,7 @@ export const dataTable: Record<FixtureState, TableVM> = {
 
 const dayItems = (values: readonly string[]): DaySummaryVM["items"] =>
   Object.values(dayLabels).map((label, i) => ({ label, value: values[i] ?? NO_VALUE }));
-const dayValues = ["0.24\u2009in", "55°F / 46°F", "50°F / 41°F", "7:23 AM / 5:00 PM", "Rain", "2–9\u2009kt", "to 19\u2009kt", "55–80%"];
+const dayValues = ["55°F / 46°F", "50°F / 41°F", "2–9\u2009kt", "55–80%", "7:23 AM / 5:00 PM", "0.24\u2009in"];
 
 export const daySummary: Record<FixtureState, DaySummaryVM> = {
   loading: { status: statusNote.loading, items: dayItems([]) },

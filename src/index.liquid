@@ -7,6 +7,7 @@ layout: base.liquid
   {% include "components/date-bar.liquid" %}
   <div class="cards">
     {% include "components/day-table.liquid" %}
+    {% include "components/day-summary.liquid" %}
     <section class="card">
       {% assign chart = "tide" %}{% assign heading = "Tide" %}
       {% include "components/time-chart.liquid" %}
@@ -29,7 +30,6 @@ layout: base.liquid
       {% assign chart = "precipitation" %}{% assign heading = "Rain" %}
       {% include "components/time-chart.liquid" %}
     </section>
-    {% include "components/day-summary.liquid" %}
   </div>
   <footer class="page-footer">
     <p>Built with Claude</p>

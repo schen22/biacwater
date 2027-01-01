@@ -8,7 +8,7 @@ import type { ChartDef, ChartId, HeroMetricDef, HeroMetricId } from "../model/pr
 import { asInstant, dayKeyOf, dayRange, formatTime, hourOf, MINUTE, toMinute } from "../model/time.ts";
 import type { CategoryForecast, DayKey, ForecastSet, Instant, NumberForecast, Selection, TimeRange } from "../model/types.ts";
 import { FRESH_MS } from "../service/cache.ts";
-import { chartSummaries, chartTitles, dayLabels, daylightWords, dayTableColumns, dayTableTitle, maxGust, metricLabels, NO_VALUE, skyWords, tideColumns, tideWords, trendWords, updateLine, upTo, windFrom, words } from "./copy.ts";
+import { chartSummaries, chartTitles, dayLabels, daylightWords, dayTableColumns, dayTableTitle, maxGust, metricLabels, NO_VALUE, skyWords, tideColumns, tideWords, trendWords, updateLine, windFrom, words } from "./copy.ts";
 import { compassName, downwind, formatNumber, formatRange, formatStatus, formatWhen, spoken, unitSuffix, unitSymbol, withUnit } from "./format.ts";
 import type { AppState, ChartVM, CursorVM, DayStats, DaySummaryVM, DayTableRowVM, DayTableVM, HeroMetricVM, SelectionVM, SourceVM, Status, TableVM } from "./types.ts";
 
@@ -240,15 +240,14 @@ const daySummary = lastCall((set: ForecastSet, start: Instant, end: Instant, now
   const feelsLike = s.feelsHigh === null ? NO_VALUE : `${withUnit("apparentTemperature", s.feelsHigh)} / ${withUnit("apparentTemperature", s.feelsLow)}`;
   return {
     items: [
-      { label: dayLabels.rain, value: withUnit("precipitationAmount", s.rainTotal) },
+      // Sarah's order; sky and gusts are in the 3-hour table and the wind chart's line.
       { label: dayLabels.highLow, value: highLow },
       { label: dayLabels.feelsLike, value: feelsLike },
+      { label: dayLabels.wind, value: formatRange("wind", s.windMin, s.windMax) },
+      { label: dayLabels.humidity, value: formatRange("humidity", s.humidityMin, s.humidityMax) },
       { label: dayLabels.sun, value: s.sunrise === null && s.sunset === null ? NO_VALUE
         : `${s.sunrise === null ? NO_VALUE : formatTime(s.sunrise, "clock")} / ${s.sunset === null ? NO_VALUE : formatTime(s.sunset, "clock")}` },
-      { label: dayLabels.sky, value: s.sky === null ? NO_VALUE : skyWords[s.sky] },
-      { label: dayLabels.wind, value: formatRange("wind", s.windMin, s.windMax) },
-      { label: dayLabels.gusts, value: s.gustMax === null ? NO_VALUE : upTo(withUnit("windGust", s.gustMax)) },
-      { label: dayLabels.humidity, value: formatRange("humidity", s.humidityMin, s.humidityMax) },
+      { label: dayLabels.rain, value: withUnit("precipitationAmount", s.rainTotal) },
     ],
     status: rangeStatus(set, "openMeteo", Object.values(s).some((v) => v !== null), nowMinute),
   };

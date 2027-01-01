@@ -256,14 +256,12 @@ test("day stats: rain total, high/low, sunrise/sunset, feels like, most severe s
   assert.deepEqual(selectDaySummary(state, daySet, at(15, 15)), {
     status: { state: "fresh" },
     items: [
-      { label: "Rain", value: "0.24\u2009in" },
       { label: "High / low", value: "55°F / 46°F" },
       { label: "Feels like", value: "54°F / 42°F" },
-      { label: "Sunrise / sunset", value: "7:23 AM / 5:00 PM" },
-      { label: "Sky", value: "Rain" },
       { label: "Wind", value: "2–9\u2009kt" },
-      { label: "Gusts", value: "to 19\u2009kt" },
       { label: "Humidity", value: "55–80%" },
+      { label: "Sunrise / sunset", value: "7:23 AM / 5:00 PM" },
+      { label: "Rain", value: "0.24\u2009in" },
     ],
   });
 });
@@ -283,7 +281,7 @@ test("day stats: null for missing data; the hour ending at the range start is ex
     windMin: null, windMax: null, gustMax: null, humidityMin: null, humidityMax: null,
   });
   const empty = selectDaySummary(state, { ...set, forecasts: {} }, at(15, 15));
-  assert.deepEqual(empty.items.map((i) => i.value), Array(8).fill("—"));
+  assert.deepEqual(empty.items.map((i) => i.value), Array(6).fill("—"));
   assert.deepEqual(empty.status, { state: "fresh", note: "No forecast for this date" });
 });
 

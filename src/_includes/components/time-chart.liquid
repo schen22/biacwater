@@ -1,5 +1,5 @@
 {%- comment %} TimeChart (docs/design-system.md §6): one per chart id, filled by view/time-chart.ts. {% endcomment -%}
-<figure class="time-chart" data-chart="{{ chart }}" data-slot="chart">
+<figure class="time-chart" id="chart-{{ chart }}" data-chart="{{ chart }}" data-slot="chart">
   <h2 data-slot="title">{{ heading }}</h2>
   {%- if chart == "wind" %}
   <ul class="chart-key" aria-label="Chart key">

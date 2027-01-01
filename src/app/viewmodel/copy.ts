@@ -37,7 +37,7 @@ export const tideColumns = ["Tide", "Time", "Height"] as const;
 
 /** The day summary's labels, in screen order. */
 export const dayLabels = {
-  rain: "Rain", highLow: "High / low", feelsLike: "Feels like", sun: "Sunrise / sunset", sky: "Sky", wind: "Wind", gusts: "Gusts", humidity: "Humidity",
+  highLow: "High / low", feelsLike: "Feels like", wind: "Wind", humidity: "Humidity", sun: "Sunrise / sunset", rain: "Rain",
 } as const;
 
 /** The 3-hour table: its title and column headers, in screen order. */

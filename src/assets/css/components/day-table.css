@@ -90,3 +90,12 @@
   font-size: var(--text-s);
   color: var(--muted);
 }
+
+/* Column headers jump to their chart. */
+.day-table-col-link {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--target);
+  color: inherit;
+  text-underline-offset: 0.2em;
+}

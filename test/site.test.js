@@ -53,3 +53,9 @@ test("JS + CSS shipped stay within 50 KB gzipped", () => {
   assert.ok(files.some((f) => f.endsWith("app.js")), "app.js bundle is built");
   assert.ok(gz <= 50 * 1024, `${gz} B gzipped`);
 });
+
+test("every page: in-page links point at an id on that page", () => {
+  for (const [f, html] of pages) {
+    for (const [, id] of html.matchAll(/href="#([\w-]+)"/g)) assert.match(html, new RegExp(`id="${id}"`), `${f}: #${id}`);
+  }
+});
