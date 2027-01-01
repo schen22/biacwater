@@ -164,9 +164,9 @@ day's length.
 | 3 | | `range = dayRange("2026-12-31", 1)` | Dec 31 00:00 → Jan 1 00:00 (24 h) |
 | 4 | | `cursor = toMinute(now)`, `followNow = true` | 3:15 PM |
 | 5 | | `available = dayRange("2026-12-31", 16)` | Dec 31 00:00 → Jan 16 00:00 (384 h) |
-| 6 | Page asks for data | `weather.load(range, onUpdate)` | |
-| 6a | ↳ weather | `OpenMeteoProvider`: one request for `available`, cached | 16 days in memory |
-| 6b | ↳ tide | `TideFileProvider`: the files for the days in `range` | `/data/tide/2026-12-31.json` |
+| 6 | Page asks for data | `weather.load(timeRange, onUpdate)` | |
+| 6a | ↳ weather | `OpenMeteoProvider`: one request for all 16 days, cached | 16 days in memory |
+| 6b | ↳ tide | `TideFileProvider`: the files for the days in `timeRange` | `/data/tide/2026-12-31.json` |
 | 7 | Numbers appear | `selectHeroMetrics(state, set)` at `cursor` | tide, wind, gusts, direction … |
 | 8 | Graphs appear | `selectChart(id, state, set)`: x from `range.start` to `range.end` | |
 | 9 | Drags to 4:12 PM | `moveCursor(s, t)`: whole minute, clamped to `range` | readout updates; no data calls |
@@ -359,7 +359,7 @@ retires old entries.
 ```ts
 interface Provider {
   source: SourceId;
-  load(range: TimeRange, ctx: { signal: AbortSignal; now: Instant; available: TimeRange }): Promise<readonly Forecast[]>;
+  load(timeRange: TimeRange, signal: AbortSignal): Promise<readonly Forecast[]>;   // signal: lets the service cancel (5 s timeout)
 }
 ```
 
@@ -369,17 +369,17 @@ request's field list, so adding a type to the map is what makes it fetched.
 
 | Provider | Runs | One request covers | Notes |
 |---|---|---|---|
-| `OpenMeteoProvider` | browser | always `available` (16 days), whatever `range` asks | `minutely_15`, `hourly`, `daily`, `timeformat=unixtime`, `timezone=America/Los_Angeles`, kn / °F / inch; sunrise → `daylight: day`, sunset → `daylight: night`; weather code → `Sky` |
-| `TideFileProvider` | browser | the day files inside `range`, in parallel | same origin; long `Cache-Control` |
+| `OpenMeteoProvider` | browser | always all 16 days (`forecast_days=16`, fixed in the provider), whatever `timeRange` asks | `minutely_15`, `hourly`, `daily`, `timeformat=unixtime`, `timezone=America/Los_Angeles`, kn / °F / inch; sunrise → `daylight: day`, sunset → `daylight: night`; weather code → `Sky` |
+| `TideFileProvider` | browser | the day files inside `timeRange`, in parallel | same origin; long `Cache-Control` |
 | `NoaaTideProvider` | build | 13 months | `time_zone=gmt`, `datum=MLLW`, `interval=15` and `hilo` → the day files |
 
 ### 4.2 `WeatherService`
 
 ```ts
 createWeatherService({ providers, cache, fetch, now, timeoutMs = 5000 }): {
-  load(range: TimeRange, onUpdate: (set: ForecastSet) => void): Promise<ForecastSet>;
-      // call on every range change: providers whose data already covers `range` return at once
-  prefetch(range: TimeRange): void;   // idle time: tide files for `available`
+  load(timeRange: TimeRange, onUpdate: (set: ForecastSet) => void): Promise<ForecastSet>;
+      // call on every change of the viewed time range: providers whose data already covers it return at once
+  prefetch(timeRange: TimeRange): void;   // idle time: pass the 16-day window to fetch the other tide files
 }
 ```
 
@@ -576,7 +576,7 @@ What the final layout looks like is in [PLAN: Next](../PLAN.md#next).
 - `noaa: fixture parses to 15-min tide and NOAA's high/low times for the day`
 - `tide file: schema v1; ends at the next day's 00:00; today → +15 plus 60 days exist`
 - `service: fresh cache skips fetch; stale paints then refetches; timeout → error; failure keeps stale`
-- `service: load(range) fetches only the tide files inside range; Open-Meteo once for available`
+- `service: load(timeRange) fetches only the tide files inside it; Open-Meteo once for all 16 days`
 - `actions: pickDate keeps wall-clock time and clamps to available; tick moves a past selection to today`
 - `selectors: hero metrics at 3:15 PM on the fixtures equal the expected text`
 - `presentation: every data-ids value is a HeroMetricId; every ChartVM status renders`
