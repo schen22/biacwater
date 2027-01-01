@@ -55,11 +55,3 @@
   margin-block-start: var(--space-l);
   font-size: var(--text-s);
 }
-
-/* The cursor time the summary numbers belong to. */
-.summary-time {
-  margin: 0 0 var(--space-s);
-  font-size: var(--text-m);
-  font-weight: var(--weight-strong);
-  color: var(--muted);
-}

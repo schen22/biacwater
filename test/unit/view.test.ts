@@ -10,6 +10,7 @@ import * as dateBar from "../../src/app/view/date-bar.ts";
 import * as fixtures from "../../src/app/view/fixtures.ts";
 import * as heroMetric from "../../src/app/view/hero-metric.ts";
 import * as hoverCard from "../../src/app/view/hover-card.ts";
+import * as dayTable from "../../src/app/view/day-table.ts";
 
 test("view: hero metric shows Retry and source only on error, reason only when missing", () => {
   const error = heroMetric.slots(fixtures.heroMetric.error);
@@ -85,4 +86,19 @@ test("view: day summary slots render every state without NaN/undefined", () => {
     assert.deepEqual(vm.items.map((_, i) => out[`value${i}`]!.text), vm.items.map((item) => item.value), state);
     assert.equal(out["retry"]!.hidden, state !== "error", state);
   }
+});
+
+test("view: day table slots render every state without NaN/undefined", () => {
+  for (const [state, vm] of Object.entries(fixtures.dayTable)) {
+    const out = dayTable.slots(vm);
+    assert.doesNotMatch(JSON.stringify(out), /NaN|undefined/, state);
+    for (let i = 0; i < 6; i++) {
+      for (const name of ["tide", "wind", "temp", "sky"]) assert.ok(out[`r${i}${name}`]!.text, `${state}: r${i}${name}`);
+    }
+  }
+  const full = dayTable.slots(fixtures.dayTable.fresh);
+  assert.deepEqual(full["r0"], { attrs: { "aria-current": "true" } });
+  assert.deepEqual(full["r0dir"], { hidden: false, attrs: { style: "--rot: 268deg" } });
+  const blank = dayTable.slots(fixtures.dayTable.missing);
+  assert.deepEqual([blank["r0rain"]!.hidden, blank["r0extreme"]!.hidden, blank["r0icon"]!.hidden, blank["r0trend"]!.hidden], [true, true, true, true]);
 });

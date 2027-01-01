@@ -1,7 +1,7 @@
 // Every component in every state (docs/design-system.md § Checks 1); the compiler wants them all.
 import { LoadState, Sources } from "../model/enums.ts";
-import { dayLabels, loadFailed, metricLabels, NO_VALUE, tideColumns, words } from "../viewmodel/copy.ts";
-import type { ChartVM, CursorVM, DaySummaryVM, HeroMetricVM, SelectionVM, SourceVM, Status, TableVM } from "../viewmodel/types.ts";
+import { dayLabels, dayTableColumns, dayTableTitle, loadFailed, maxGust, metricLabels, NO_VALUE, tideColumns, updateLine, windFrom, words } from "../viewmodel/copy.ts";
+import type { ChartVM, CursorVM, DaySummaryVM, DayTableRowVM, DayTableVM, HeroMetricVM, SelectionVM, SourceVM, Status, TableVM } from "../viewmodel/types.ts";
 
 export type FixtureState = LoadState | "missing";
 
@@ -48,6 +48,26 @@ export const daySummary: Record<FixtureState, DaySummaryVM> = {
   stale: { status: statusNote.stale, items: dayItems(dayValues) },
   error: { status: statusNote.error, items: dayItems([]) },
   missing: { status: statusNote.missing, items: dayItems([]) },
+};
+
+const blankRow: DayTableRowVM = {
+  time: "4a", tide: NO_VALUE, trendWord: "", extreme: "", wind: NO_VALUE, windFrom: "",
+  gust: maxGust(NO_VALUE), temp: NO_VALUE, sky: NO_VALUE, rain: "", current: false,
+};
+const fullRow: DayTableRowVM = {
+  time: "1p", tide: "4.5\u2009ft", trend: "rising", trendWord: "Rising", extreme: "High 2:15 PM · 5.1\u2009ft",
+  wind: "7\u2009kt", rotateDeg: 268, windFrom: windFrom("E"), gust: maxGust("12"), temp: "49°F",
+  sky: "Partly cloudy", rain: "0.05\u2009in · 63%", current: true,
+};
+const threeHourly = (status: Status, row: DayTableRowVM, updated = updateLine({ updated: "9:41 AM", refresh: "10:11 AM" })): DayTableVM =>
+  ({ title: dayTableTitle, columns: dayTableColumns, rows: Array.from({ length: 6 }, () => row), updated, status });
+
+export const dayTable: Record<FixtureState, DayTableVM> = {
+  loading: threeHourly(statusNote.loading, blankRow, updateLine()),
+  fresh: threeHourly(statusNote.fresh, fullRow),
+  stale: threeHourly(statusNote.stale, fullRow),
+  error: threeHourly(statusNote.error, blankRow, updateLine()),
+  missing: threeHourly(statusNote.missing, blankRow),
 };
 
 const sources = (status: Status): SourceVM[] => [

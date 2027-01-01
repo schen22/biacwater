@@ -6,6 +6,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import * as dataTable from "../../src/app/view/data-table.ts";
 import * as dateBar from "../../src/app/view/date-bar.ts";
 import * as daySummary from "../../src/app/view/day-summary.ts";
+import * as dayTable from "../../src/app/view/day-table.ts";
 import type { Slots } from "../../src/app/view/dom.ts";
 import * as fixtures from "../../src/app/view/fixtures.ts";
 import * as heroMetric from "../../src/app/view/hero-metric.ts";
@@ -42,6 +43,7 @@ test("design: every fixture shows its status note, — when missing, and no NaN"
     ...each(fixtures.heroMetric, heroMetric.slots).map((r) => ({ ...r, notes: [r.vm.status.note], dash: r.state === "missing" })),
     ...each(fixtures.dataTable, (vm) => dataTable.slots(vm)).map((r) => ({ ...r, notes: [r.vm.status.note], dash: r.state === "missing" })),
     ...each(fixtures.daySummary, (vm) => daySummary.slots(vm)).map((r) => ({ ...r, notes: [r.vm.status.note], dash: r.state === "missing" })),
+    ...each(fixtures.dayTable, (vm) => dayTable.slots(vm)).map((r) => ({ ...r, notes: [r.vm.status.note], dash: r.state === "missing" })),
     ...each(fixtures.sourceList, sourceList.slots).map((r) => ({ ...r, notes: r.vm.map((s) => s.status.note), dash: false })),
     ...each(fixtures.timeChart, timeChart.slots).map((r) => ({ ...r, notes: [r.vm.status.note], dash: false })),
     ...each(fixtures.hoverCard, hoverCard.slots).map((r) => ({ ...r, notes: [], dash: false })),
@@ -56,7 +58,7 @@ test("design: every fixture shows its status note, — when missing, and no NaN"
 });
 
 /** Components still waiting for their §12 row in docs/design-system.md. */
-const PENDING_DOCS: string[] = [];
+const PENDING_DOCS: string[] = ["day-table"];
 
 test("design: the §12 table lists exactly the component files", () => {
   const doc = readFileSync(new URL("docs/design-system.md", root), "utf8");

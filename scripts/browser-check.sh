@@ -1,6 +1,6 @@
 #!/bin/sh
 # Loads the built home page in headless Chrome (inside the sandbox, with a throwaway profile; never
-# the owner's profile or tabs) and checks the app ran: date bar filled, hero metrics and both charts rendered,
+# the owner's profile or tabs) and checks the app ran: date bar filled, day table and charts rendered, hover cards open,
 # no "undefined"/"NaN", no uncaught error in the console. Prints one line.
 # Usage: scripts/browser-check.sh <built site dir>
 site=${1:?built site dir}
@@ -20,9 +20,16 @@ kill -0 $server 2>/dev/null || { echo "browser: FAILED local server did not star
   > "$tmp/dom.html" 2> "$tmp/chrome.log"
 bad=""
 grep -q 'data-slot="label"[^>]*>[^<][^<]*</p>' "$tmp/dom.html" || bad="$bad date-bar-empty"
-grep -q 'class="summary-time[^"]*"[^>]*>Conditions at [^<][^<]*</h2>' "$tmp/dom.html" || bad="$bad summary-time-empty"
-metrics=$(grep -o 'class="hero-metric' "$tmp/dom.html" | wc -l | tr -d ' ')
-[ "$metrics" -ge 6 ] || bad="$bad hero-metrics=$metrics"
+# The day table: 6 body rows, each with a value (or "—") for tide, wind, temperature and weather.
+body=$(tr -d '\n' < "$tmp/dom.html" | sed -n 's/.*id="day-table"//p' | sed 's|</tbody>.*||; s|.*<tbody>||')
+rows=$(printf '%s' "$body" | grep -o '<tr' | wc -l | tr -d ' ')
+[ "$rows" -eq 6 ] || bad="$bad day-table-rows=$rows"
+values=$(printf '%s' "$body" | grep -oE 'class="day-table-value[^"]*"[^>]*>[^<]+<' | wc -l | tr -d ' ')
+[ "$values" -eq 24 ] || bad="$bad day-table-values=$values"
+grep -q 'class="day-table-updated[^"]*"[^>]*>[^<]*Updated' "$tmp/dom.html" || bad="$bad update-line"
+# All four hover cards are open on load.
+cards=$(grep -oE '<div class="hover-card"[^>]*>' "$tmp/dom.html" | grep -vc 'hidden')
+[ "$cards" -ge 4 ] || bad="$bad hover-cards=$cards"
 grep -qE '>[^<]*(undefined|NaN)[^<]*<' "$tmp/dom.html" && bad="$bad undefined-or-NaN"
 canvases=$(grep -o '<canvas' "$tmp/dom.html" | wc -l | tr -d ' ')
 [ "$canvases" -ge 4 ] || bad="$bad charts=$canvases"
@@ -34,6 +41,6 @@ links=$(grep -o 'data-slot="name" href="https' "$tmp/dom.html" | wc -l | tr -d '
 [ "$links" -ge 4 ] || bad="$bad source-links=$links"
 errors=$(grep -E 'CONSOLE.*(Uncaught|Error)' "$tmp/chrome.log" | head -2)
 [ -z "$errors" ] || bad="$bad console-error"
-if [ -z "$bad" ]; then echo "browser: ok ($metrics hero metrics, $canvases charts, $aligned sliders aligned)"; exit 0; fi
+if [ -z "$bad" ]; then echo "browser: ok ($rows table rows, $cards hover cards, $canvases charts, $aligned sliders aligned)"; exit 0; fi
 echo "browser: FAILED$bad"; [ -n "$errors" ] && echo "$errors" | cut -c1-200
 exit 1

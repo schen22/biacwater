@@ -10,18 +10,20 @@ import * as cursorInput from "./view/cursor.ts";
 import * as dataTable from "./view/data-table.ts";
 import * as dateBar from "./view/date-bar.ts";
 import * as daySummary from "./view/day-summary.ts";
-import * as heroMetric from "./view/hero-metric.ts";
-import { fillSlots } from "./view/dom.ts";
+import * as dayTable from "./view/day-table.ts";
 import * as hoverCard from "./view/hover-card.ts";
 import * as sourceList from "./view/source-list.ts";
 import * as statusNote from "./view/status-note.ts";
 import * as timeChart from "./view/time-chart.ts";
 import { goNow, init, keyStep, moveCursor, pickDate, tick } from "./viewmodel/actions.ts";
 import { words } from "./viewmodel/copy.ts";
-import { selectAvailable, selectChart, selectCursor, selectDaySummary, selectHeroMetrics, selectSelection, selectSources, selectTideTable, selectTimeRange } from "./viewmodel/selectors.ts";
+import { selectAvailable, selectChart, selectCursor, selectDaySummary, selectDayTable, selectSelection, selectSources, selectTideTable, selectTimeRange } from "./viewmodel/selectors.ts";
 import { createStore } from "./viewmodel/store.ts";
 
 const now = () => asInstant(Date.now());
+
+/** What each slider speaks (aria-valuetext). One constant array: the selectors cache by identity. */
+const SLIDER_IDS = ["tide", "wind", "windGust", "temperature", "sky", "precipitationChance", "precipitationAmount"] as const;
 
 /** localStorage, or memory where even reading the property throws (blocked storage). */
 function storage(): Pick<Storage, "getItem" | "setItem"> {
@@ -45,9 +47,8 @@ function start(root: Element): void {
   const bar = find("#date-bar");
   const table = find("#tide-table");
   const day = find("#day-summary");
+  const threeHours = find("#day-table");
   const template = find<HTMLTemplateElement>("#hero-metric");
-  const hero = heroMetric.mount(find(".hero-list"), template);
-  const summaryTime = find(".summary-time");
   // One hover card per chart: while the cursor is in use, every chart shows its value at that time.
   const cardEl = find(".hover-card");
   const blankCard = cardEl.cloneNode(true) as HTMLElement;
@@ -73,8 +74,8 @@ function start(root: Element): void {
       },
     }),
   }] : []);
-  /** The chart last in use; undefined while the hover cards are closed. */
-  let hoverOn: (typeof charts)[number]["id"] | undefined;
+  /** The chart last in use; undefined while the hover cards are closed. They start open, at now. */
+  let hoverOn: (typeof charts)[number]["id"] | undefined = "tide";
   let frame: number | undefined;
   find("[data-datum]").textContent = words.datum;
 
@@ -100,14 +101,12 @@ function start(root: Element): void {
     const t = now();
     dateBar.fill(bar, selectSelection(state, t), state.followNow);
     daySummary.fill(day, selectDaySummary(state, set, t), Sources.openMeteo);
-    hero.render(selectHeroMetrics(state, set, t, hero.ids));
+    dayTable.fill(threeHours, selectDayTable(state, set, t), Sources.openMeteo);
     dataTable.fill(table, selectTideTable(state, set, t), Sources.noaa);
     const sources = selectSources(set, t);
-    // The slider speaks every summary metric; the card shows only the chart in use.
-    const summary = selectCursor(state, set, hero.ids, t);
+    // The slider speaks every metric; the card shows only the chart in use.
+    const summary = selectCursor(state, set, SLIDER_IDS, t);
     for (const { input } of sliders) input.render(summary);
-    // The summary's numbers are for the cursor's time: say which time.
-    fillSlots(summaryTime, { time: { text: words.conditionsAt(summary.label) } });
     for (const { id, view, card } of charts) {
       view.render(selectChart(id, state, set, t));
       sourceList.fill(view.sources, sources.filter((s) => s.id === chartSource(id)));
@@ -121,7 +120,12 @@ function start(root: Element): void {
       card.show(view.plot, x);
     }
   }
-  const load = () => service.load(selectTimeRange(store.get()), render);
+  // A chart made in this frame has no cursor position until the next: draw again so its card opens.
+  const loaded = () => {
+    render();
+    schedule();
+  };
+  const load = () => service.load(selectTimeRange(store.get()), loaded);
 
   let selection = store.get().selection;
   store.subscribe((state) => {

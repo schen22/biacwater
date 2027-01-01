@@ -6,11 +6,7 @@ layout: base.liquid
 <div id="conditions">
   {% include "components/date-bar.liquid" %}
   <div class="cards">
-    {% include "components/day-summary.liquid" %}
-    <section class="card card-wide" aria-labelledby="summary-title">
-      <h2 class="summary-time num" id="summary-title" data-slot="time"></h2>
-      <div class="hero-list" data-ids="tide,wind,windGust,temperature,sky,precipitationChance,precipitationAmount"></div>
-    </section>
+    {% include "components/day-table.liquid" %}
     <section class="card">
       {% assign chart = "tide" %}{% assign heading = "Tide" %}
       {% include "components/time-chart.liquid" %}
@@ -29,6 +25,7 @@ layout: base.liquid
       {% assign chart = "precipitation" %}{% assign heading = "Rain" %}
       {% include "components/time-chart.liquid" %}
     </section>
+    {% include "components/day-summary.liquid" %}
   </div>
   <footer class="page-footer">
     <p>Built with Claude</p>

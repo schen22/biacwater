@@ -1,0 +1,50 @@
+{%- comment %} DayTable (docs/design-system.md §12): the selected day in 3-hour rows, filled by view/day-table.ts. {% endcomment -%}
+<section class="card card-wide day-table" id="day-table" aria-labelledby="day-table-title" data-slot="dayTable">
+  <h2 id="day-table-title" data-slot="title">Every 3 hours</h2>
+  <div class="day-table-frame">
+    <div class="day-table-scroll" role="region" aria-labelledby="day-table-title" tabindex="0">
+      <table>
+        <thead>
+          <tr>
+            {%- for c in (0..4) %}
+            <th scope="col" data-slot="col{{ c }}"></th>
+            {%- endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {%- for i in (0..5) %}
+          <tr data-slot="r{{ i }}">
+            <th scope="row" class="num" data-slot="r{{ i }}time"></th>
+            <td>
+              <p class="day-table-main">
+                <span class="day-table-value num" data-slot="r{{ i }}tide">—</span>
+                <span class="day-table-arrow" data-slot="r{{ i }}trend" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-arrow"/></svg></span>
+                <span class="visually-hidden" data-slot="r{{ i }}trendWord"></span>
+              </p>
+              <p class="day-table-sub num" data-slot="r{{ i }}extreme" hidden></p>
+            </td>
+            <td>
+              <p class="day-table-main">
+                <span class="day-table-arrow" data-slot="r{{ i }}dir" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-arrow"/></svg></span>
+                <span class="day-table-value num" data-slot="r{{ i }}wind">—</span>
+                <span class="visually-hidden" data-slot="r{{ i }}from"></span>
+              </p>
+              <p class="day-table-sub num" data-slot="r{{ i }}gust"></p>
+            </td>
+            <td><p class="day-table-main"><span class="day-table-value num" data-slot="r{{ i }}temp">—</span></p></td>
+            <td>
+              <p class="day-table-main day-table-sky">
+                <svg class="day-table-icon" data-slot="r{{ i }}icon" aria-hidden="true" viewBox="0 0 24 24" hidden><use href="#i-cloud"/></svg>
+                <span class="day-table-value" data-slot="r{{ i }}sky">—</span>
+              </p>
+              <p class="day-table-sub num" data-slot="r{{ i }}rain" hidden></p>
+            </td>
+          </tr>
+          {%- endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <p class="day-table-updated num" data-slot="updated"></p>
+  {% include "components/status-note.liquid" %}
+</section>

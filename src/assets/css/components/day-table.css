@@ -1,0 +1,92 @@
+/* DayTable (docs/design-system.md §12): 3-hour rows that fit a phone, scrolling sideways if they can't. */
+.day-table { gap: var(--space-xs); }
+
+/* Holds the right-edge fade still while the table scrolls under it. */
+.day-table-frame { position: relative; }
+
+.day-table-frame::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  inline-size: var(--space-xs);
+  background: var(--surface);
+  mask-image: linear-gradient(to right, transparent, var(--surface));
+  pointer-events: none;
+}
+
+.day-table-scroll { overflow-x: auto; }
+
+.day-table table {
+  inline-size: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.day-table th, .day-table td {
+  padding: var(--space-xs) calc(var(--space-xs) / 2);
+  text-align: start;
+  vertical-align: top;
+  font-weight: var(--weight);
+  border-block-end: 1px solid var(--line);
+}
+
+.day-table tr > :last-child { padding-inline-end: var(--space-xs); }
+
+.day-table thead th {
+  font-size: var(--text-s);
+  color: var(--muted);
+}
+
+.day-table tr > :first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  background: var(--surface);
+}
+
+.day-table tbody tr[aria-current="true"] > * {
+  background: var(--bg);
+}
+
+.day-table tbody tr[aria-current="true"] > :first-child { box-shadow: inset 3px 0 0 var(--accent); }
+
+.day-table td p { margin: 0; }
+
+.day-table-main {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--space-xs) / 2);
+}
+
+.day-table-sky { flex-wrap: wrap; }
+
+.day-table-value {
+  font-size: var(--text-m);
+  font-weight: var(--weight-strong);
+}
+
+.day-table td:not(:last-child) .day-table-value { white-space: nowrap; }
+
+.day-table-sub {
+  font-size: var(--text-s);
+  color: var(--muted);
+}
+
+.day-table svg {
+  inline-size: 1em;
+  block-size: 1em;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
+.day-table-arrow { display: inline-flex; }
+
+.day-table-arrow svg { transform: rotate(var(--rot, 0deg)); }
+
+.day-table-updated {
+  margin: 0;
+  font-size: var(--text-s);
+  color: var(--muted);
+}
