@@ -19,12 +19,20 @@ export function placeCard(x: number, card: number, width: number): number {
 }
 
 export function mount(el: HTMLElement, template: HTMLTemplateElement) {
-  const rows = heroMetric.mount(el.querySelector<HTMLElement>(".hover-card-rows")!, template);
+  // One row list per chart (`data-for`); the card shows only the chart it is over.
+  const lists = [...el.querySelectorAll<HTMLElement>(".hover-card-rows")].map((list) => ({
+    chart: list.dataset["for"] ?? "",
+    list,
+    rows: heroMetric.mount(list, template),
+  }));
+  const find = (chart: string) => lists.find((l) => l.chart === chart) ?? lists[0]!;
   return {
-    ids: rows.ids,
-    render(vm: CursorVM): void {
+    /** The metric ids the card shows over `chart` (a constant array, as the selectors need). */
+    idsFor: (chart: string) => find(chart).rows.ids,
+    render(vm: CursorVM, chart: string): void {
       fillSlots(el, slots(vm));
-      rows.render(vm.rows);
+      for (const l of lists) l.list.hidden = l.chart !== chart;
+      find(chart).rows.render(vm.rows);
     },
     /** `x` is the cursor's position inside `host`. */
     show(host: HTMLElement, x: number): void {

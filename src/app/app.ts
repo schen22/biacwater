@@ -92,8 +92,9 @@ function start(root: Element): void {
     hero.render(selectHeroMetrics(state, set, t, hero.ids));
     dataTable.fill(table, selectTideTable(state, set, t), Sources.noaa);
     sourceList.fill(list, selectSources(set, t));
-    const cursor = selectCursor(state, set, card.ids, t);
-    slider.render(cursor);
+    // The slider speaks every summary metric; the card shows only the chart in use.
+    slider.render(selectCursor(state, set, hero.ids, t));
+    const cursor = selectCursor(state, set, card.idsFor(hoverOn ?? "tide"), t);
     for (const { id, view } of charts) {
       view.render(selectChart(id, state, set, t));
       view.setCursor(cursor.t);
@@ -101,7 +102,7 @@ function start(root: Element): void {
     const over = charts.find(({ id }) => id === hoverOn)?.view;
     const x = over?.xOf(cursor.t);
     if (!over || x === undefined) return card.hide();
-    card.render(cursor);
+    card.render(cursor, hoverOn ?? "tide");
     card.show(over.plot, x);
   }
   const load = () => service.load(selectTimeRange(store.get()), render);
