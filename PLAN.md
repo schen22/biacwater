@@ -23,6 +23,8 @@ What to build: [PRD](prd.md). How: [system design](docs/system-design.md).
   tested on a fixture saved from the real API response.
 - Design-system checks in the gate from milestone 1 ([design system: Checks](docs/design-system.md#checks-in-npm-run-gate));
   `/components/` fixture page once the first two components exist.
+- Next-tide detail and tide-table times: say "tomorrow" (or the date) when the tide isn't on the
+  cursor's day; today "Next high 7:04 AM" after 7 PM doesn't.
 - Footer credits: each data source by name with a link (NOAA Tides & Currents, Open-Meteo —
   its CC BY 4.0 licence asks for attribution), and "Built with Claude".
 - Measure against [PRD: Performance targets](prd.md#performance-targets-measure-then-re-evaluate-not-a-blocker).
