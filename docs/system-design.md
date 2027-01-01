@@ -6,7 +6,7 @@ decisions: [PLAN](../PLAN.md). Colours, type and spacing: [design system](design
 
 **TL;DR** — Every time is an epoch-ms `Instant`; Pacific time appears only when formatting.
 What the user picks (a start day and a length) becomes one explicit `TimeRange` in one function,
-`dayRange`, and that range is passed unchanged to the service, the tide files, the charts and
+`dayRange`, and that `timeRange` is passed unchanged to the service, the tide files, the charts and
 the cursor.
 Each thing we show is a **forecast type**, described once (unit, decimals, source, how to fill
 minutes between readings). Each value is a **`Forecast`** `{type, time, value, unit, source}`.
@@ -125,13 +125,13 @@ formatTime(t: Instant, style: TimeStyle): string       // the only formatter
 |---|---|
 | Default view on load | `dayRange(dayKeyOf(now), 1)` |
 | How far ahead data exists | `available = dayRange(dayKeyOf(now), 16)`, the same span as Open-Meteo's `forecast_days=16` (384 h) |
-| Cursor moves by the minute | `moveCursor(s, toMinute(t))`, clamped to `range` |
-| Range input (keyboard, screen reader) | `min = range.start`, `max = range.end − MINUTE`, `step = MINUTE`, `aria-valuetext = formatTime(cursor, "full")` |
-| Chart x position | `(t − range.start) / (range.end − range.start)` |
-| Chart ticks (12a 3a 6a …) | each 3-hour wall-clock mark inside `range`, labelled with `formatTime` (adding 3 h from `start` mislabels DST days) |
-| Previous / next day buttons | `dayKeyOf(range.start − MINUTE)` / `dayKeyOf(range.end)` |
+| Cursor moves by the minute | `moveCursor(s, toMinute(t))`, clamped to `timeRange` |
+| Range input (keyboard, screen reader) | `min = timeRange.start`, `max = timeRange.end − MINUTE`, `step = MINUTE`, `aria-valuetext = formatTime(cursor, "full")` |
+| Chart x position | `(t − timeRange.start) / (timeRange.end − timeRange.start)` |
+| Chart ticks (12a 3a 6a …) | each 3-hour wall-clock mark inside `timeRange`, labelled with `formatTime` (adding 3 h from `start` mislabels DST days) |
+| Previous / next day buttons | `dayKeyOf(timeRange.start − MINUTE)` / `dayKeyOf(timeRange.end)` |
 | Date picker limits | `dayKeyOf(available.start)` … `dayKeyOf(available.end − MINUTE)` |
-| Tide files for a range | walk `dayRange(day, 1)` from `range.start` until `range.end` |
+| Tide files for a range | walk `dayRange(day, 1)` from `timeRange.start` until `timeRange.end` |
 | Change date, keep the time | `onDay(cursor, newDay)` |
 
 ### 2.4 Daylight-saving time: the whole story
@@ -161,16 +161,16 @@ day's length.
 |---|---|---|---|
 | 1 | Opens the page | `now = Date.now()` | 3:15:42 PM |
 | 2 | (default pick) | `selection = {startDay: dayKeyOf(now), days: 1}` | `{"2026-12-31", 1}` |
-| 3 | | `range = dayRange("2026-12-31", 1)` | Dec 31 00:00 → Jan 1 00:00 (24 h) |
+| 3 | | `timeRange = dayRange("2026-12-31", 1)` | Dec 31 00:00 → Jan 1 00:00 (24 h) |
 | 4 | | `cursor = toMinute(now)`, `followNow = true` | 3:15 PM |
 | 5 | | `available = dayRange("2026-12-31", 16)` | Dec 31 00:00 → Jan 16 00:00 (384 h) |
 | 6 | Page asks for data | `weather.load(timeRange, onUpdate)` | |
 | 6a | ↳ weather | `OpenMeteoProvider`: one request for all 16 days, cached | 16 days in memory |
 | 6b | ↳ tide | `TideFileProvider`: the files for the days in `timeRange` | `/data/tide/2026-12-31.json` |
 | 7 | Numbers appear | `selectHeroMetrics(state, set)` at `cursor` | tide, wind, gusts, direction … |
-| 8 | Graphs appear | `selectChart(id, state, set)`: x from `range.start` to `range.end` | |
-| 9 | Drags to 4:12 PM | `moveCursor(s, t)`: whole minute, clamped to `range` | readout updates; no data calls |
-| 10 | Picks Jan 3 | `pickDate(s, "2027-01-03")` → `range = dayRange("2027-01-03", 1)` → `weather.load(range)` | weather from memory; fetches `2027-01-03.json` |
+| 8 | Graphs appear | `selectChart(id, state, set)`: x from `timeRange.start` to `timeRange.end` | |
+| 9 | Drags to 4:12 PM | `moveCursor(s, t)`: whole minute, clamped to `timeRange` | readout updates; no data calls |
+| 10 | Picks Jan 3 | `pickDate(s, "2027-01-03")` → `timeRange = dayRange("2027-01-03", 1)` → `weather.load(timeRange)` | weather from memory; fetches `2027-01-03.json` |
 | 11 | Picks a 3-day view (Later) | `pickLength(s, 3)` → Jan 3 00:00 → Jan 6 00:00 | fetches the Jan 4 and 5 files |
 | 12 | Custom start/end (Later) | the user's two instants are the `TimeRange`; `dayRange` is skipped | |
 
@@ -303,7 +303,7 @@ valueAt(set, type: NumberTypeId, t): number | null          // applies the type'
 categoryAt(set, type: CategoryTypeId, t): Sky | Daylight | null
 trendAt(set, type: NumberTypeId, t): Trend | null            // compares t with t + 10 min; |Δ| < 1/2 of the last decimal → steady
 nextOf(set, types: readonly NumberTypeId[], t): NumberForecast | null   // "next high or low" = nextOf(set, ["highTide", "lowTide"], t)
-forecastsIn(set, type, range): readonly Forecast[]           // for charts and tables
+forecastsIn(set, type, timeRange): readonly Forecast[]           // for charts and tables
 ```
 
 `Between` rules (find the readings either side of `t` by binary search):
@@ -412,27 +412,27 @@ Merging returns a new `ForecastSet` whose identity changes only when data change
 
 ```ts
 interface AppState {
-  selection: Selection;   // what the user picked; range = dayRange(selection.startDay, selection.days)
-  cursor: Instant;        // a whole minute inside range
+  selection: Selection;   // what the user picked; timeRange = dayRange(selection.startDay, selection.days)
+  cursor: Instant;        // a whole minute inside timeRange
   followNow: boolean;     // cursor tracks the clock
 }
 ```
 
-`range` is derived by `selectRange(state)`, never stored. Store: `createStore(initial)` →
+`timeRange` is derived by `selectTimeRange(state)`, never stored. Store: `createStore(initial)` →
 `{ get, set(next), subscribe(fn) → unsubscribe }`, about 20 lines.
 
 | Action (one per human action) | Rule |
 |---|---|
 | `init(now)` | `selection = {dayKeyOf(now), 1}`, `cursor = toMinute(now)`, `followNow: true` |
 | `pickDate(s, day, now)` | clamp to `available`; today → cursor to now, `followNow: true`; other days → `onDay(s.cursor, day)`, `followNow: false` |
-| `pickLength(s, days)` (Later) | clamp so the range stays inside `available` |
-| `moveCursor(s, t)` | `toMinute(t)`, clamped to `range`; `followNow: false` |
+| `pickLength(s, days)` (Later) | clamp so timeRange stays inside `available` |
+| `moveCursor(s, t)` | `toMinute(t)`, clamped to `timeRange`; `followNow: false` |
 | `goNow(s, now)` | as `init`, keeping `selection.days` |
 | `tick(s, now)` | each minute boundary; if `followNow`, follow the clock (and the date at midnight); a selection that fell before today moves to today |
 
-Keys: ←/→ 1 minute, PageUp/PageDown 1 hour, Home/End the range's edges, all via `moveCursor`.
-Invariants checked by tests: `cursor % MINUTE === 0`; `range.start ≤ cursor < range.end`;
-`range` inside `available`.
+Keys: ←/→ 1 minute, PageUp/PageDown 1 hour, Home/End the edges of `timeRange`, all via `moveCursor`.
+Invariants checked by tests: `cursor % MINUTE === 0`; `timeRange.start ≤ cursor < timeRange.end`;
+`timeRange` inside `available`.
 
 ### 5.2 View models (display-ready; views format nothing)
 
@@ -459,7 +459,7 @@ interface CursorVM {                                         // the hover card a
 
 interface ChartVM {                                          // handed to uPlot (§6)
   id: ChartId;
-  range: TimeRange;
+  timeRange: TimeRange;
   series: { type: NumberTypeId; style: "area" | "bars" | "line"; color: ColorToken; points: readonly [Instant, number | null][] }[];
   marks: { t: Instant; value: number; label: string }[];     // "HIGH · 5:46 PM / 6.2"
   arrows?: { t: Instant; rotateDeg: number }[];              // wind direction, every 3 h
@@ -489,18 +489,18 @@ Example `selectHeroMetrics` output at 3:15 PM, 2026-12-31 (values illustrative):
 ### 5.3 Selectors (pure, memoised on input identity)
 
 ```ts
-selectRange(state): TimeRange
+selectTimeRange(state): TimeRange
 selectAvailable(now): TimeRange
 selectSelection(state, now): SelectionVM
 selectHeroMetrics(state, set, ids?: readonly HeroMetricId[]): HeroMetricVM[]   // ids = a container's subset
 selectCursor(state, set, rowIds: readonly HeroMetricId[]): CursorVM
-selectChart(id: ChartId, state, set): ChartVM                // depends on range + set, NOT cursor
+selectChart(id: ChartId, state, set): ChartVM                // depends on timeRange + set, NOT cursor
 selectTideTable(state, set): TableVM
 selectSources(set): SourceVM[]
 ```
 
 A drag step recomputes only `selectCursor` / `selectHeroMetrics` (binary searches), batched per
-animation frame; `selectChart` is reused until the range or data changes.
+animation frame; `selectChart` is reused until timeRange or data changes.
 
 ### 5.4 Presentation registries (`model/presentation.ts`)
 
@@ -542,7 +542,7 @@ export type ChartId = keyof typeof Charts;
   `ChartVM` into uPlot data (x in seconds) and options; colours are read from the CSS tokens at start.
   All charts share one cursor (`cursor.sync`); the hover card shows `CursorVM.rows`, so values come
   from `valueAt` (exact to the minute), not from uPlot's nearest point.
-- The cursor is also a native range input (`min`/`max` from `range`, one-minute `step`,
+- The cursor is also a native range input (`min`/`max` from `timeRange`, one-minute `step`,
   `aria-valuetext`); pointer drag and keys both call `moveCursor`. Charts are canvas, so the range
   input and the tides table are the accessible path.
 

@@ -50,7 +50,7 @@ tokens file wins and this page gets corrected.
 ## 6. Chart anatomy (one `TimeChart` component, drawn with uPlot)
 
 - Title with unit ("Tide · ft", "Wind · kt").
-- x axis: the selected range, ticks every 3 wall-clock hours.
+- x axis: the selected `timeRange`, ticks every 3 wall-clock hours.
 - y range fixed per chart, not per day (tide includes 0), so days compare at a glance.
 - High/low marks labelled "HIGH · 5:46 PM / 6.2"; if two labels collide, the later one moves below
   its point.
@@ -63,7 +63,7 @@ tokens file wins and this page gets corrected.
 - One time for the whole page; all charts share the cursor.
 - Hover card: the full time first, then the rows a container's `data-ids` lists, in that order.
 - The card flips to the left of the cursor near the right edge.
-- Keys: ←/→ 1 minute, PageUp/PageDown 1 hour, Home/End the range's edges.
+- Keys: ←/→ 1 minute, PageUp/PageDown 1 hour, Home/End the edges of `timeRange`.
 
 ## 8. Colour
 
