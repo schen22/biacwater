@@ -16,7 +16,21 @@ Extends `~/.claude/skills/review-gates`. Only what's specific here.
 | Before each commit | `npm run gate` |
 | Prove a new test fails first | `node --test --test-name-pattern "<name>" test/unit/<file>.test.ts` |
 
-The pre-commit hook runs `gate:fast` (type check + unit tests); `npm install` installs it.
+The pre-commit hook runs `gate:fast` (type check, unit tests, design checks 3–5); `npm install`
+installs it. Only the full gate builds, smoke-tests `npm run serve` and checks the budget.
+
+## Reviewer briefs (Gate 1 lens and every Gate 2 helper)
+
+Three docs define "correct" here. The brief's `## Decisions` pastes, for the code under review:
+
+| Doc | Paste | Reviewer reports |
+|---|---|---|
+| [PRD](../../../prd.md) | the requirements it implements (ranges, units, precision, states) | each met / not met |
+| [System design](../../../docs/system-design.md) | the contracts it implements (types, functions, rules) | deviations |
+| [Design system](../../../docs/design-system.md) | the sections it touches (numbers, states, time, a11y, type…) and the Checks list | violations, and checks not yet enforced |
+
+A section that doesn't apply is named as "n/a", never silently left out. The report ends with
+one line per doc: `PRD: ok | n findings` and so on.
 
 Constraints: those in `CLAUDE.md`. Visual sign-off is the user's; helpers take no
 screenshots.
