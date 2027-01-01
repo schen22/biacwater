@@ -1,11 +1,223 @@
 // Pure derivations from state and data (docs/system-design.md §5.3).
-import { dayKeyOf, dayRange } from "../model/time.ts";
-import type { Instant, TimeRange } from "../model/types.ts";
-import type { AppState } from "./types.ts";
+import { Daylight, Sources } from "../model/enums.ts";
+import type { SourceId } from "../model/enums.ts";
+import { ForecastTypes, isNumberType } from "../model/forecast-types.ts";
+import { categoryAt, forecastsIn, nextOf, trendAt, valueAt } from "../model/lookup.ts";
+import { Charts, HeroMetrics, heroMetricIds } from "../model/presentation.ts";
+import type { ChartDef, ChartId, HeroMetricDef, HeroMetricId } from "../model/presentation.ts";
+import { asInstant, dayKeyOf, dayRange, formatTime, MINUTE, toMinute } from "../model/time.ts";
+import type { CategoryForecast, DayKey, ForecastSet, Instant, NumberForecast, Selection, TimeRange } from "../model/types.ts";
+import { chartTitles, daylightWords, metricLabels, NO_VALUE, skyWords, tideColumns, tideWords, words } from "./copy.ts";
+import { compassName, downwind, formatNumber, formatStatus, spoken, unitSymbol, withUnit } from "./format.ts";
+import type { AppState, ChartVM, CursorVM, HeroMetricVM, SelectionVM, SourceVM, Status, TableVM } from "./types.ts";
 
 /** Today and the 15 days after it: as far as the forecast goes. */
 export const AVAILABLE_DAYS = 16;
+const ARROW_EVERY = 180 * MINUTE;
+
+/** Remembers the last call: the same arguments (by identity) return the same result. */
+function lastCall<A extends unknown[], R>(fn: (...args: A) => R): (...args: A) => R {
+  let last: { args: A; result: R } | undefined;
+  return (...args) => {
+    if (last && args.length === last.args.length && args.every((a, i) => a === last!.args[i])) return last.result;
+    last = { args, result: fn(...args) };
+    return last.result;
+  };
+}
 
 export const selectTimeRange = (state: AppState): TimeRange => dayRange(state.selection.startDay, state.selection.days);
 
 export const selectAvailable = (now: Instant): TimeRange => dayRange(dayKeyOf(now), AVAILABLE_DAYS);
+
+const dayBefore = (day: DayKey): DayKey => dayKeyOf(asInstant(dayRange(day, 1).start - 1));
+const dayAfter = (day: DayKey): DayKey => dayKeyOf(dayRange(day, 1).end);
+
+const selectionVM = lastCall((selection: Selection, today: DayKey): SelectionVM => {
+  const { startDay, days } = selection;
+  // The last start day that keeps the whole selection inside the available days.
+  const max = dayKeyOf(asInstant(dayRange(today, AVAILABLE_DAYS - days + 1).end - 1));
+  const isToday = startDay === today;
+  const date = formatTime(dayRange(startDay, 1).start, "day");
+  return {
+    startDay, days, isToday, min: today, max,
+    label: isToday ? `${words.today} · ${date}` : date,
+    ...(startDay > today && { prev: dayBefore(startDay) }),
+    ...(startDay < max && { next: dayAfter(startDay) }),
+  };
+});
+
+export const selectSelection = (state: AppState, now: Instant): SelectionVM => selectionVM(state.selection, dayKeyOf(now));
+
+const statusOf = (set: ForecastSet, source: SourceId): Status => formatStatus(source, set.status[source]);
+
+function nextTide(set: ForecastSet, t: Instant): string | undefined {
+  const next = nextOf(set, ["highTide", "lowTide"], t);
+  if (!next || next.value === null) return undefined;
+  const name = next.type === "highTide" ? words.nextHigh : words.nextLow;
+  return `${name} ${formatTime(next.time, "clock")} · ${withUnit(next.type, next.value)}`;
+}
+
+/** Sunrise and sunset of the Pacific day `t` falls on. */
+function sunTimes(set: ForecastSet, t: Instant): string | undefined {
+  const today = forecastsIn(set, "daylight", dayRange(dayKeyOf(t), 1)) as readonly CategoryForecast[];
+  const parts = ([[Daylight.day, words.sunrise], [Daylight.night, words.sunset]] as const).flatMap(([value, name]) => {
+    const found = today.find((f) => f.value === value);
+    return found ? [`${name} ${formatTime(found.time, "clock")}`] : [];
+  });
+  return parts.length ? parts.join(" · ") : undefined;
+}
+
+function heroMetric(set: ForecastSet, id: HeroMetricId, t: Instant): HeroMetricVM {
+  const def: HeroMetricDef = HeroMetrics[id];
+  const type = ForecastTypes[id];
+  const label = metricLabels[id];
+  const detail = def.detail === "nextTide" ? nextTide(set, t) : def.detail === "sunTimes" ? sunTimes(set, t) : undefined;
+  const base = { icon: def.icon, status: statusOf(set, type.source), sourceUrl: Sources[type.source].url };
+  const extra = detail === undefined ? {} : { detail };
+
+  if (!isNumberType(id)) {
+    const category = categoryAt(set, id, t);
+    const value = category === null ? NO_VALUE : category === "day" || category === "night" ? daylightWords[category] : skyWords[category];
+    return { ...base, text: { label, value, unit: "", ...extra } };
+  }
+  const number = valueAt(set, id, t);
+  if ("show" in type) {
+    const value = number === null ? NO_VALUE : compassName(Math.round(number));
+    return { ...base, text: { label, value, unit: "", ...extra }, ...(number !== null && { rotateDeg: downwind(number) }) };
+  }
+  const trend = def.trend ? trendAt(set, id, t) : null;
+  return { ...base, text: { label, value: formatNumber(id, number), unit: unitSymbol(id), ...extra }, ...(trend && { trend }) };
+}
+
+const heroMetrics = (set: ForecastSet, ids: readonly HeroMetricId[], t: Instant): HeroMetricVM[] =>
+  ids.map((id) => heroMetric(set, id, t));
+
+const heroMetricsAt = lastCall(heroMetrics);
+
+export const selectHeroMetrics = (state: AppState, set: ForecastSet, ids: readonly HeroMetricId[] = heroMetricIds): HeroMetricVM[] =>
+  heroMetricsAt(set, ids, state.cursor);
+
+/** "tide 2.9 feet": unit words, not symbols, for screen readers. */
+function spokenRow(id: HeroMetricId, row: HeroMetricVM): string {
+  const value = isNumberType(id) && !("show" in ForecastTypes[id])
+    ? spoken(id, row.text.value)
+    : row.text.value === NO_VALUE ? words.noData : row.text.value;
+  return `${row.text.label.toLowerCase()} ${value}`;
+}
+
+const cursorVM = lastCall((state: AppState, set: ForecastSet, rowIds: readonly HeroMetricId[], nowMinute: Instant): CursorVM => {
+  const t = state.cursor;
+  const { start, end } = selectTimeRange(state);
+  const label = formatTime(t, dayKeyOf(t) === dayKeyOf(nowMinute) ? "clock" : "full");
+  // Not the memoised hero list: the two would evict each other on every drag step.
+  const rows = heroMetrics(set, rowIds, t);
+  return {
+    t, label, rows,
+    isNow: t === nowMinute,
+    min: start,
+    max: asInstant(end - MINUTE),
+    ariaValueText: [label, ...rows.map((row, i) => spokenRow(rowIds[i]!, row))].join(", "),
+  };
+});
+
+export const selectCursor = (state: AppState, set: ForecastSet, rowIds: readonly HeroMetricId[], now: Instant): CursorVM =>
+  cursorVM(state, set, rowIds, toMinute(now));
+
+const numbersIn = (set: ForecastSet, type: NumberForecast["type"], range: TimeRange): readonly NumberForecast[] =>
+  forecastsIn(set, type, range) as readonly NumberForecast[];
+
+/** Night spans inside the range, from the state at its start and each sunrise/sunset after. */
+function nightSpans(set: ForecastSet, { start, end }: TimeRange): TimeRange[] {
+  const spans: TimeRange[] = [];
+  let since = categoryAt(set, "daylight", start) === Daylight.night ? start : null;
+  for (const change of forecastsIn(set, "daylight", { start, end }) as readonly CategoryForecast[]) {
+    if (change.value === Daylight.night) since ??= change.time;
+    else if (since !== null) {
+      if (change.time > since) spans.push({ start: since, end: change.time });
+      since = null;
+    }
+  }
+  if (since !== null) spans.push({ start: since, end });
+  return spans;
+}
+
+function buildChart(id: ChartId, set: ForecastSet, start: Instant, end: Instant, nowMinute: Instant): ChartVM {
+  const def: ChartDef = Charts[id];
+  const timeRange = { start, end };
+  const main = def.series[0]!.type;
+  const source = ForecastTypes[main].source;
+
+  const series = def.series.map(({ type, style, color }) => {
+    // One reading past the end, so lines reach the right edge.
+    const after = numbersIn(set, type, { start: end, end: asInstant(Number.MAX_SAFE_INTEGER) })[0];
+    const readings = [...numbersIn(set, type, timeRange), ...(after ? [after] : [])];
+    return { type, style, color, points: readings.map((f): [Instant, number | null] => [f.time, f.value]) };
+  });
+
+  const marks = (def.marks ?? [])
+    .flatMap((type) => numbersIn(set, type, timeRange))
+    .flatMap((f) => {
+      if (f.value === null) return [];
+      const name = f.type === "highTide" ? tideWords.highTide : tideWords.lowTide;
+      return [{ t: f.time, value: f.value, label: `${name} · ${formatTime(f.time, "clock")} · ${withUnit(f.type, f.value)}` }];
+    })
+    .sort((a, b) => a.t - b.t);
+
+  let arrows: { t: Instant; rotateDeg: number }[] | undefined;
+  if (def.arrows) {
+    arrows = [];
+    for (let t = start; t < end; t = asInstant(t + ARROW_EVERY)) {
+      const degrees = valueAt(set, def.arrows, t);
+      if (degrees !== null) arrows.push({ t, rotateDeg: downwind(degrees) });
+    }
+  }
+
+  let [low, high]: [number, number] = [def.yRange[0], def.yRange[1]];
+  for (const value of [...series.flatMap((s) => s.points.map((p) => p[1])), ...marks.map((m) => m.value)]) {
+    if (value === null) continue;
+    low = Math.min(low, value);
+    high = Math.max(high, value);
+  }
+
+  return {
+    id, timeRange, series, marks,
+    title: `${chartTitles[id]} · ${unitSymbol(main)}`,
+    ...(arrows && { arrows }),
+    night: def.night ? nightSpans(set, timeRange) : [],
+    yRange: [low, high],
+    ...(nowMinute >= start && nowMinute < end && { now: nowMinute }),
+    status: statusOf(set, source),
+    sourceUrl: Sources[source].url,
+  };
+}
+
+// One cache per chart: a shared one would miss every time the charts are drawn in turn.
+const charts: Record<ChartId, typeof buildChart> = {
+  tide: lastCall(buildChart),
+  wind: lastCall(buildChart),
+  temperature: lastCall(buildChart),
+  precipitation: lastCall(buildChart),
+};
+
+/** Independent of the cursor, so a drag never rebuilds a chart. */
+export function selectChart(id: ChartId, state: AppState, set: ForecastSet, now: Instant): ChartVM {
+  const { start, end } = selectTimeRange(state);
+  return charts[id](id, set, start, end, toMinute(now));
+}
+
+const tideTable = lastCall((set: ForecastSet, start: Instant, end: Instant): TableVM => {
+  const rows = (["highTide", "lowTide"] as const)
+    .flatMap((type) => numbersIn(set, type, { start, end }).map((f) => ({ f, name: tideWords[type] })))
+    .sort((a, b) => a.f.time - b.f.time)
+    .map(({ f, name }) => [name, formatTime(f.time, "clock"), withUnit(f.type, f.value)]);
+  return { columns: [...tideColumns], rows, status: statusOf(set, ForecastTypes.highTide.source) };
+});
+
+export function selectTideTable(state: AppState, set: ForecastSet): TableVM {
+  const { start, end } = selectTimeRange(state);
+  return tideTable(set, start, end);
+}
+
+export const selectSources = lastCall((set: ForecastSet): SourceVM[] =>
+  (Object.keys(Sources) as SourceId[]).map((id) => ({ id, ...Sources[id], status: statusOf(set, id) })),
+);

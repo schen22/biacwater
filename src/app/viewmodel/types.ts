@@ -1,5 +1,8 @@
 // State and view-model shapes (docs/system-design.md §5.1–5.2).
-import type { Instant, Selection } from "../model/types.ts";
+import type { ColorToken, IconId, LoadState, SourceId, Trend } from "../model/enums.ts";
+import type { NumberTypeId } from "../model/forecast-types.ts";
+import type { ChartId, ChartSeriesDef } from "../model/presentation.ts";
+import type { DayKey, Instant, Selection, TimeRange } from "../model/types.ts";
 
 export interface AppState {
   readonly selection: Selection;
@@ -7,4 +10,78 @@ export interface AppState {
   readonly cursor: Instant;
   /** The cursor tracks the clock. */
   readonly followNow: boolean;
+}
+
+export interface Status {
+  readonly state: LoadState;
+  /** "as of 7:42 AM", "Couldn't load forecast". */
+  readonly note?: string;
+}
+
+export interface HeroMetricVM {
+  readonly text: { readonly label: string; readonly value: string; readonly unit: string; readonly detail?: string };
+  readonly trend?: Trend;
+  readonly icon: IconId;
+  /** Wind direction only: the arrow points downwind. */
+  readonly rotateDeg?: number;
+  readonly status: Status;
+  readonly sourceUrl: string;
+}
+
+/** The hover card and the range input. */
+export interface CursorVM {
+  readonly t: Instant;
+  readonly label: string;
+  readonly isNow: boolean;
+  readonly min: Instant;
+  readonly max: Instant;
+  readonly ariaValueText: string;
+  readonly rows: HeroMetricVM[];
+}
+
+export interface ChartSeriesVM {
+  readonly type: NumberTypeId;
+  readonly style: ChartSeriesDef["style"];
+  readonly color: ColorToken;
+  readonly points: readonly (readonly [Instant, number | null])[];
+}
+
+export interface ChartVM {
+  readonly id: ChartId;
+  readonly timeRange: TimeRange;
+  readonly title: string;
+  readonly series: ChartSeriesVM[];
+  readonly marks: { readonly t: Instant; readonly value: number; readonly label: string }[];
+  readonly arrows?: { readonly t: Instant; readonly rotateDeg: number }[];
+  readonly night: TimeRange[];
+  readonly yRange: [number, number];
+  /** Present when now is inside the time range. */
+  readonly now?: Instant;
+  readonly status: Status;
+  readonly sourceUrl: string;
+}
+
+export interface SelectionVM {
+  readonly startDay: DayKey;
+  readonly days: number;
+  readonly label: string;
+  readonly isToday: boolean;
+  readonly min: DayKey;
+  readonly max: DayKey;
+  readonly prev?: DayKey;
+  readonly next?: DayKey;
+}
+
+export interface TableVM {
+  readonly columns: string[];
+  readonly rows: string[][];
+  readonly status: Status;
+}
+
+export interface SourceVM {
+  readonly id: SourceId;
+  readonly name: string;
+  readonly url: string;
+  readonly compareUrl?: string;
+  readonly status: Status;
 }

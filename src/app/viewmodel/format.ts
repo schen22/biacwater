@@ -1,0 +1,48 @@
+// Values → the strings and angles views show as-is (docs/system-design.md §5.2).
+import { LoadState, Units } from "../model/enums.ts";
+import type { SourceId } from "../model/enums.ts";
+import { ForecastTypes } from "../model/forecast-types.ts";
+import type { NumberTypeId } from "../model/forecast-types.ts";
+import { formatTime } from "../model/time.ts";
+import type { SourceStatus } from "../model/types.ts";
+import { compassPoints, loadFailed, NO_VALUE, unitWords, words } from "./copy.ts";
+import type { Status } from "./types.ts";
+
+/** The number alone, to the type's decimals: "2.9"; null → "—". */
+export function formatNumber(type: NumberTypeId, value: number | null): string {
+  if (value === null) return NO_VALUE;
+  const { decimals } = ForecastTypes[type];
+  const text = value.toFixed(decimals);
+  return Number(text) === 0 ? (0).toFixed(decimals) : text; // never "-0.0"
+}
+
+export const unitSymbol = (type: NumberTypeId): string => Units[ForecastTypes[type].unit].symbol;
+
+/** "5.8 ft". */
+export const withUnit = (type: NumberTypeId, value: number | null): string => `${formatNumber(type, value)} ${unitSymbol(type)}`;
+
+/** The 16-point name of a direction in degrees. */
+export const compassName = (degrees: number): string => compassPoints[Math.round(degrees / 22.5) % 16]!;
+
+/** Wind is named for where it comes FROM; the arrow points where it goes. */
+export const downwind = (degrees: number): number => (Math.round(degrees) + 180) % 360;
+
+/** "2.9 feet", "1 knot", "no data"; `text` is a formatted number. */
+export function spoken(type: NumberTypeId, text: string): string {
+  if (text === NO_VALUE) return words.noData;
+  const [one, many] = unitWords[ForecastTypes[type].unit];
+  return `${text} ${text === "1" ? one : many}`;
+}
+
+export function formatStatus(source: SourceId, status: SourceStatus): Status {
+  switch (status.state) {
+    case "loading": return { state: LoadState.loading, note: words.loading };
+    case "fresh": return { state: LoadState.fresh };
+    case "stale": return { state: LoadState.stale, note: `${words.asOf} ${formatTime(status.fetchedAt, "clock")}` };
+    case "error":
+      // Data from an earlier load stays on screen, marked stale.
+      return status.fetchedAt === undefined
+        ? { state: LoadState.error, note: loadFailed[source] }
+        : { state: LoadState.stale, note: `${words.couldntRefresh} · ${words.asOf} ${formatTime(status.fetchedAt, "clock")}` };
+  }
+}
