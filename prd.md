@@ -40,7 +40,8 @@ freetides.com and windfinder.com are "compare" links only; the app never calls t
 8. Sunrise/sunset; sky conditions (cloudy, sunny, fog …).
 
 **Later** (not built until asked)
-Go/no-go verdict · "measured now" readings from station 9414523 · backup weather source
+Multi-day views (3d / 7d / 14d) · custom start and end times · go/no-go verdict ·
+"measured now" readings from station 9414523 · backup weather source
 (NWS `api.weather.gov`) · °C switch · Windfinder-style hourly table.
 
 ### Values between data points (the cursor moves by the minute)

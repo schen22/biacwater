@@ -23,6 +23,8 @@ What to build: [PRD](prd.md). How: [system design](docs/system-design.md).
 ## Later
 
 - P1 cards: temperature, precipitation, sunrise/sunset, sky.
+- Multi-day views (3d / 7d / 14d) and custom start/end times: the range model already supports
+  them ([system design: End to end](docs/system-design.md#26-end-to-end-page-opened-thu-dec-31-at-315-pm)).
 - See [PRD: Later](prd.md#requirements).
 
 ## Known test failures
@@ -63,3 +65,5 @@ None.
   strings or TS `enum` ([system design: Enums](docs/system-design.md#31-enums-one-registry-per-idea-types-derived-from-it)).
 - 2026-12-31 · Cursor moves by the minute (replaces 15-min steps). `time.ts` is 7 functions
   with no step grid; the selected day is derived from the cursor ([system design: Time](docs/system-design.md#2-time-model)).
+- 2026-12-31 · Every query carries an explicit `TimeRange` built once by `dayRange(startDay, days)`
+  from what the user picked; `addDays`/`dayBounds` dropped. State stores the selection, not the range.

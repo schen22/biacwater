@@ -5,6 +5,9 @@ data service and the view-model layer. What to build and why: [PRD](../prd.md). 
 decisions: [PLAN](../PLAN.md). Colours, type and spacing: [design system](design-system.md).
 
 **TL;DR** — Every time is an epoch-ms `Instant`; Pacific time appears only when formatting.
+What the user picks (a start day and a length) becomes one explicit `TimeRange` in one function,
+`dayRange`, and that range is passed unchanged to the service, the tide files, the charts and
+the cursor.
 Every measured thing is a `Series` on a regular time grid (`start + i × step`), so the value at
 any cursor time is one index calculation. Providers turn raw API JSON into `Series`; the
 `WeatherService` merges them into one immutable `ForecastSet`; pure selectors turn
@@ -16,6 +19,8 @@ any cursor time is one index calculation. Providers turn raw API JSON into `Seri
 |---|---|
 | Instant | A point in time: milliseconds since 1970-01-01 UTC (a JS `number`) |
 | DayKey | A Pacific calendar day, `"YYYY-MM-DD"` |
+| Selection | What the user picked: `{startDay, days}` |
+| TimeRange | `{start, end}` instants, end exclusive; every query carries one |
 | Quantity | One measurable thing with one canonical unit, e.g. `windGust` in kt (`QuantityId`) |
 | Series | Values of one quantity on a regular grid of instants |
 | Provider | Adapter that fetches one source and returns `Series` |
@@ -94,48 +99,52 @@ Checked 2026-12-31: Open-Meteo's first `minutely_15` slot is `1798704000`, which
 
 ### 2.3 `model/time.ts` — the only file that knows about Pacific time
 
-Seven functions. There are no "steps": `valueAt` answers for any instant, and the sampling
+Five public functions. There are no "steps": `valueAt` answers for any instant, and the sampling
 interval belongs to each `Series`, not to time.
 
 ```ts
 export const TZ = "America/Los_Angeles";
 export const MINUTE = 60_000;
 
-dayKeyOf(t: Instant): DayKey                              // which Pacific day an instant falls on
-addDays(day: DayKey, n: number): DayKey                   // calendar maths: next day, date-picker range
-at(day: DayKey, hour = 0, minute = 0): Instant            // Pacific wall-clock time → instant
-dayBounds(day: DayKey): { start: Instant; end: Instant }  // [at(day), at(addDays(day, 1))) — end exclusive
-onDay(t: Instant, day: DayKey): Instant                   // same wall-clock time on another day (7:00 AM stays 7:00 AM)
-toMinute(t: Instant): Instant                             // round down to a whole minute
-formatTime(t: Instant, style: TimeStyle): string          // the only formatter
+dayRange(startDay: DayKey, days: number): TimeRange   // the user's pick → {start, end}; the ONLY place days become instants
+dayKeyOf(t: Instant): DayKey                           // which Pacific day an instant falls on
+onDay(t: Instant, day: DayKey): Instant                // same wall-clock time on another day (4:12 PM stays 4:12 PM)
+toMinute(t: Instant): Instant                          // round down to a whole minute
+formatTime(t: Instant, style: TimeStyle): string       // the only formatter
+
+// private: at(day, hour, minute) — Pacific wall clock → instant. dayRange is
+// { start: at(startDay, 0), end: at(startDay, 24 × days) }; "hour 24 × n" rolls over to
+// the right midnight, checked with node on 1-, 3-, 14- and 16-day ranges across both DST changes.
 ```
 
 `TimeStyle` is an `as const` enum: `clock` → "4:12 PM" · `day` → "Thu, Dec 31" ·
-`full` → "Wed, Dec 30 · 4:12 PM". A day label is `formatTime(dayBounds(day).start, "day")`.
-
-How each use works:
+`full` → "Wed, Dec 30 · 4:12 PM".
 
 | Use | With `time.ts` |
 |---|---|
-| Cursor moves by the minute | `moveCursor(s, toMinute(t))` |
-| Range input (keyboard, screen reader) | `min = start`, `max = end − MINUTE`, `step = MINUTE`, `aria-valuetext = formatTime(cursor, "full")` |
-| Chart x position | `(t − start) / (end − start)` |
-| Chart ticks (12a 3a 6a …) | `at(day, h)` for h = 0, 3, 6 … (adding 3 h from `start` mislabels DST days) |
-| Tide file to load | `/data/tide/${dayKeyOf(cursor)}.json` |
-| Switch day, keep the time | `onDay(cursor, newDay)` |
+| Default view on load | `dayRange(dayKeyOf(now), 1)` |
+| How far ahead data exists | `available = dayRange(dayKeyOf(now), 16)`, the same span as Open-Meteo's `forecast_days=16` (384 h) |
+| Cursor moves by the minute | `moveCursor(s, toMinute(t))`, clamped to `range` |
+| Range input (keyboard, screen reader) | `min = range.start`, `max = range.end − MINUTE`, `step = MINUTE`, `aria-valuetext = formatTime(cursor, "full")` |
+| Chart x position | `(t − range.start) / (range.end − range.start)` |
+| Chart ticks (12a 3a 6a …) | each 3-hour wall-clock mark inside `range`, labelled with `formatTime` (adding 3 h from `start` mislabels DST days) |
+| Previous / next day buttons | `dayKeyOf(range.start − MINUTE)` / `dayKeyOf(range.end)` |
+| Date picker limits | `dayKeyOf(available.start)` … `dayKeyOf(available.end − MINUTE)` |
+| Tide files for a range | walk `dayRange(day, 1)` from `range.start` until `range.end` |
+| Change date, keep the time | `onDay(cursor, newDay)` |
 
 ### 2.4 Daylight-saving time: the whole story
 
 | Day | Length | What `time.ts` does |
 |---|---|---|
-| normal | 1440 min | — |
-| 2027-03-14 (spring forward) | 1380 min | `at(day, 2, 30)` → 3:30 AM (2:00–2:59 doesn't exist) |
-| 2027-11-07 (fall back) | 1500 min | `at(day, 1, 30)` → the first 1:30 (PDT); `formatTime` adds "PDT"/"PST" when `t ± 1 h` shows the same clock time |
+| normal | 24 h | — |
+| 2027-03-14 (spring forward) | 23 h | `onDay` onto 2:30 AM gives 3:30 AM (2:00–2:59 doesn't exist) |
+| 2027-11-07 (fall back) | 25 h | `onDay` onto 1:30 AM gives the first 1:30 (PDT); `formatTime` adds "PDT"/"PST" when `t ± 1 h` shows the same clock time |
 
-One private helper inside `at` finds Pacific's UTC offset with `Intl.DateTimeFormat`: try the
+The private `at` finds Pacific's UTC offset with `Intl.DateTimeFormat`: try the
 offsets of the day before and after, take the earlier match, else the offset before the change.
 The reviewer checked this with `node` over every 15 minutes of 2027 with no failures. Because
-`dayBounds` measures real instants, charts, the range input and `valueAt` never need to know a
+`dayRange` measures real instants, charts, the range input and `valueAt` never need to know a
 day's length.
 
 ### 2.5 Day edges
@@ -144,6 +153,25 @@ day's length.
   `valueAt` works at 11:59 PM.
 - NOAA is queried in GMT wide enough to cover whole Pacific days; Open-Meteo gets
   `timezone=America/Los_Angeles`. After Open-Meteo's last hourly sample on day +15, values show "—".
+
+### 2.6 End to end: page opened Thu Dec 31 at 3:15 PM
+
+| # | Human action / event | Call | Value |
+|---|---|---|---|
+| 1 | Opens the page | `now = Date.now()` | 3:15:42 PM |
+| 2 | (default pick) | `selection = {startDay: dayKeyOf(now), days: 1}` | `{"2026-12-31", 1}` |
+| 3 | | `range = dayRange("2026-12-31", 1)` | Dec 31 00:00 → Jan 1 00:00 (24 h) |
+| 4 | | `cursor = toMinute(now)`, `followNow = true` | 3:15 PM |
+| 5 | | `available = dayRange("2026-12-31", 16)` | Dec 31 00:00 → Jan 16 00:00 (384 h) |
+| 6 | Page asks for data | `weather.load(range, onUpdate)` | |
+| 6a | ↳ weather | `OpenMeteoProvider`: one request for `available`, cached | 16 days in memory |
+| 6b | ↳ tide | `TideFileProvider`: the files for the days in `range` | `/data/tide/2026-12-31.json` |
+| 7 | Numbers appear | `selectHeroMetrics(state, set)` at `cursor` | tide, wind, air … |
+| 8 | Graphs appear | `selectChart(id, state, set)`: x from `range.start` to `range.end` | |
+| 9 | Drags to 4:12 PM | `moveCursor(s, t)`: whole minute, clamped to `range` | readout updates; no data calls |
+| 10 | Picks Jan 3 | `pickDate(s, "2027-01-03")` → `range = dayRange("2027-01-03", 1)` → `weather.load(range)` | weather from memory; fetches `2027-01-03.json` |
+| 11 | Picks a 3-day view (Later) | `pickLength(s, 3)` → Jan 3 00:00 → Jan 6 00:00 | fetches the Jan 4 and 5 files |
+| 12 | Custom start/end (Later) | the user's two instants are the `TimeRange`; `dayRange` is skipped | |
 
 ---
 
@@ -238,7 +266,9 @@ any string. They exist only in types (no runtime cost) and are created only by `
 declare const brand: unique symbol;
 type Brand<T, B> = T & { readonly [brand]: B };
 export type Instant = Brand<number, "Instant">;   // epoch ms; only from fromUnixSeconds/fromUtc/at/toMinute
-export type DayKey  = Brand<string, "DayKey">;    // "YYYY-MM-DD", Pacific; only from toDayKey/dayKeyOf/addDays
+export type DayKey  = Brand<string, "DayKey">;    // "YYYY-MM-DD", Pacific; only from dayKeyOf or a validated date-picker value
+export interface TimeRange { readonly start: Instant; readonly end: Instant; }   // end exclusive; only from dayRange (or, later, two user-picked instants)
+export interface Selection { readonly startDay: DayKey; readonly days: number; }   // what the user picked
 export type StepMs  = 900_000 | 3_600_000;        // 15 min | 1 h
 
 export interface Series<Q extends QuantityId = QuantityId> {   // a regular grid: t_i = start + i * stepMs
@@ -331,7 +361,7 @@ unreadable → ignored. Bumping `v` retires old entries.
 interface Provider {
   source: Source;
   quantities: readonly QuantityId[];   // what it can supply
-  load(days: DayKey[], ctx: { signal: AbortSignal; now: Instant }): Promise<ProviderResult>;
+  load(range: TimeRange, ctx: { signal: AbortSignal; now: Instant; available: TimeRange }): Promise<ProviderResult>;
 }
 ```
 
@@ -340,17 +370,17 @@ Each provider is two parts: a thin `load` (builds the URL, calls `fetch`) and a 
 
 | Provider | Runs | One request covers | Notes |
 |---|---|---|---|
-| `OpenMeteoProvider` | browser | all 16 days, all weather quantities, sun times | `forecast_days=16`, `minutely_15`, `hourly`, `daily`, `timeformat=unixtime`, kn/°F/inch |
-| `TideFileProvider` | browser | one day per file; loads several in parallel | same origin; long `Cache-Control` |
+| `OpenMeteoProvider` | browser | always `available` (all 16 days), whatever `range` asks; all weather quantities, sun times | `forecast_days=16`, `minutely_15`, `hourly`, `daily`, `timeformat=unixtime`, kn/°F/inch |
+| `TideFileProvider` | browser | the day files inside `range`, in parallel | same origin; long `Cache-Control` |
 | `NoaaTideProvider` | build | 13 months, 15-min + high/low | `time_zone=gmt`, `datum=MLLW`, `interval=15` and `hilo` |
 
 ### 4.2 `WeatherService`
 
 ```ts
 createWeatherService({ providers, cache, fetch, now, timeoutMs = 5000 }): {
-  load(days: DayKey[], onUpdate: (set: ForecastSet) => void): Promise<ForecastSet>;
-  ensure(day: DayKey, onUpdate): Promise<ForecastSet>;   // date change: only providers not covering `day`
-  prefetch(days: DayKey[]): void;                        // idle-time tide files
+  load(range: TimeRange, onUpdate: (set: ForecastSet) => void): Promise<ForecastSet>;
+      // call it on every range change: providers whose data already covers `range` return at once
+  prefetch(range: TimeRange): void;   // idle time: tide files for `available`
 }
 ```
 
@@ -383,26 +413,32 @@ selectors in §5.3 skip work.
 
 ```ts
 interface AppState {
-  cursor: Instant;      // a whole minute; the selected day is dayKeyOf(cursor), never stored separately
-  followNow: boolean;   // cursor tracks the clock
+  selection: Selection;   // what the user picked; range = dayRange(selection.startDay, selection.days)
+  cursor: Instant;        // a whole minute inside range
+  followNow: boolean;     // cursor tracks the clock
 }
 ```
 
+`range` is derived by `selectRange(state)` (memoised), never stored, so it can't disagree with the
+selection.
+
 Store: `createStore(initial)` → `{ get, set(next), subscribe(fn) → unsubscribe }`, about 20 lines.
 
-Actions are pure `(state, …) → state`:
+Actions are pure `(state, …) → state`, one per human action:
 
 | Action | Rule |
 |---|---|
-| `init(now)` | `cursor = toMinute(now)`, `followNow: true` |
-| `selectDay(s, day, now)` | today → like `init`; other days → `onDay(s.cursor, day)`, `followNow: false`; day clamped to today…+15 |
-| `moveCursor(s, t)` | `toMinute(t)`, clamped to today…+15; `followNow: false` |
-| `goNow(s, now)` | same as `init` |
-| `tick(s, now)` | on each minute boundary; if `followNow`, `cursor = toMinute(now)`; if the cursor's day has passed, move it to today |
+| `init(now)` | `selection = {dayKeyOf(now), 1}`, `cursor = toMinute(now)`, `followNow: true` |
+| `pickDate(s, day, now)` | `selection.startDay = day` (clamped to `available`); today → cursor to now, `followNow: true`; other days → `onDay(s.cursor, day)`, `followNow: false` |
+| `pickLength(s, days)` (Later) | `selection.days = days`, clamped so the range stays inside `available` |
+| `moveCursor(s, t)` | `toMinute(t)`, clamped to `range`; `followNow: false` |
+| `goNow(s, now)` | same as `init`, keeping `selection.days` |
+| `tick(s, now)` | on each minute boundary; if `followNow`, move to `toMinute(now)` (and the selection to today at midnight); if the selection has fallen before today, move it to today |
 
-Keys: ←/→ move 1 minute, PageUp/PageDown 1 hour, Home/End the day's edges, all via `moveCursor`.
+Keys: ←/→ move 1 minute, PageUp/PageDown 1 hour, Home/End the range's edges, all via `moveCursor`.
 
-Invariants checked by tests: `cursor % MINUTE === 0` and `dayKeyOf(cursor)` is within today…+15.
+Invariants checked by tests: `cursor % MINUTE === 0`; `range.start ≤ cursor < range.end`;
+`range` lies inside `available`.
 
 ### 5.2 View models
 
@@ -421,7 +457,7 @@ interface HeroMetricVM {
 }
 
 interface CursorVM { t: Instant; label: string; isNow: boolean; min: Instant; max: Instant; ariaValueText: string; }
-interface DayVM    { day: DayKey; label: string; isToday: boolean; min: DayKey; max: DayKey; prev?: DayKey; next?: DayKey; }
+interface SelectionVM { startDay: DayKey; days: number; label: string; isToday: boolean; min: DayKey; max: DayKey; prev?: DayKey; next?: DayKey; }
 
 interface ChartVM {                  // drawing units: x 0–1000 across the day, y 0–100 top to bottom
   id: ChartId;
@@ -454,16 +490,18 @@ Example `selectHeroMetrics` output at 3:15 PM, 2026-12-31:
 ### 5.3 Selectors (pure, memoised on input identity)
 
 ```ts
-selectDay(state, now): DayVM
+selectRange(state): TimeRange
+selectAvailable(now): TimeRange
+selectSelection(state, now): SelectionVM
 selectCursor(state, set): CursorVM
 selectHeroMetrics(state, set, ids?: readonly HeroMetricId[]): HeroMetricVM[]   // ids picks a subset for a container
-selectChart(id: ChartId, state, set): ChartVM                      // depends on day + set, NOT cursor
-selectCursorX(state): number                                   // 0–1000 from dayBounds; the only thing a drag changes
+selectChart(id: ChartId, state, set): ChartVM                      // depends on range + set, NOT cursor
+selectCursorX(state): number                                   // 0–1000 across range; the only thing a drag changes
 selectTideRows(state, set): RowVM[]
 selectSources(set): SourceVM[]
 ```
 
-Drag cost: `selectChart` results are reused while the cursor stays on the same day; a drag step recomputes
+Drag cost: `selectChart` results are reused while the range is unchanged; a drag step recomputes
 `selectCursorX` + `selectHeroMetrics` (a few index calculations), batched per animation frame.
 
 ### 5.4 Registry (`model/metrics.ts`) — the one place a metric is described
@@ -495,7 +533,7 @@ export type ChartId = keyof typeof charts;
 - `render*(el, vm)` functions are idempotent and write only text, attributes and SVG `d`.
 - Containers (summary card, phone strip, desktop cursor card) are lists of `hero-metric`
   slots with `data-ids="tide,wind,gust"`; which metrics and in what order is markup, not code.
-- The cursor is a native range input (`min`/`max` from `dayBounds`, `step` one minute,
+- The cursor is a native range input (`min`/`max` from `range`, `step` one minute,
   `aria-valuetext`) layered with pointer drag on the charts; both call `moveCursor`.
 
 What the final layout looks like is in [PLAN: Next](../PLAN.md#next).
@@ -516,9 +554,9 @@ What the final layout looks like is in [PLAN: Next](../PLAN.md#next).
 
 ## 8. Contract tests (names are the contract; bodies come with each commit)
 
-- `time: at(day) is Pacific midnight in winter and summer`
-- `time: 2027-03-14 lasts 1380 min, 2027-11-07 lasts 1500`
-- `time: at() maps the skipped 2:30 AM to 3:30 AM`
+- `time: dayRange(day, 1).start is Pacific midnight in winter and summer`
+- `time: dayRange lasts 23 h on 2027-03-14, 25 h on 2027-11-07, 71 h for 3 days from 2027-03-13, 384 h for 16 days`
+- `time: onDay maps a skipped 2:30 AM to 3:30 AM`
 - `time: onDay keeps 7:00 AM across DST`
 - `time: formatTime labels the repeated 1 AM hour PDT then PST`
 - `interp: valueAt is defined at 11:59 PM (tide file carries next 00:00)`
@@ -527,7 +565,8 @@ What the final layout looks like is in [PLAN: Next](../PLAN.md#next).
 - `noaa: fixture parses to 96 values/day and matches the day's high/low`
 - `tide file: schema v1; ends at the next day's 00:00; today → +15 plus 60 days exist`
 - `service: fresh cache skips fetch; stale paints then refetches; timeout → error; failure keeps stale`
-- `actions: selectDay keeps wall-clock time; clamps to +15; tick moves a past cursor to today`
+- `actions: pickDate keeps wall-clock time and clamps to available; tick moves a past selection to today`
+- `service: load(range) fetches only the tide files inside range; Open-Meteo is requested once for available`
 - `selectors: hero metrics at 3:15 PM on the fixture equal the expected strings`
 - `layers: no import crosses the layer table`
 - `enums: every QuantityId has copy, a unit whose Dimension has a formatter, and a Series in the fixtures` (the compiler covers copy; this checks the fixtures)
