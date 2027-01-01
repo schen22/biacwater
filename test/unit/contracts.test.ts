@@ -7,8 +7,8 @@ import { Units, Sources } from "../../src/app/model/enums.ts";
 import { HeroMetrics, Charts, type HeroMetricDef } from "../../src/app/model/presentation.ts";
 import type { Forecast } from "../../src/app/model/types.ts";
 
-test("enums: 11 forecast types; number types name a known unit, all name a known source", () => {
-  assert.equal(forecastTypeIds.length, 11);
+test("enums: 12 forecast types; number types name a known unit, all name a known source", () => {
+  assert.equal(forecastTypeIds.length, 12);
   for (const id of forecastTypeIds) {
     const def: ForecastTypeDef = ForecastTypes[id];
     assert.ok(def.source in Sources, id);
