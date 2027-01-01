@@ -5,6 +5,7 @@
   "scripts": {
     "build": "eleventy",
     "serve": "TIDES_SOURCE=${TIDES_SOURCE:-fixtures} eleventy --serve",
+    "serve:live": "TIDES_SOURCE=live eleventy --serve",
     "test": "node --test test/*.test.js test/unit/**/*.test.ts",
     "gate": "scripts/gate.sh",
     "gate:fast": "scripts/gate-fast.sh",
@@ -18,5 +19,8 @@
   },
   "dependencies": {
     "uplot": "^1.6.32"
+  },
+  "engines": {
+    "node": ">=22.18"
   }
 }

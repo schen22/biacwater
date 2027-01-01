@@ -41,6 +41,7 @@ one-liners in `PLAN.md`.
 
 | File | Job |
 |---|---|
+| `README.md` | How to run, preview and deploy the site |
 | `CLAUDE.md` | Rules for any agent session (keep under ~80 lines) |
 | `PLAN.md` | Now / Next / Later / Done + dated Decisions |
 | `prd.md` | What to build and how success is judged |
