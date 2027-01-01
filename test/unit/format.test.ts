@@ -19,15 +19,17 @@ test("format: real minus, no −0.0, thin space, none before ° and %", () => {
   assert.equal(spoken("tide", "\u22121"), "\u22121 foot");
 });
 
-test("format: null is a bare dash with a reason", () => {
+test("format: null is a bare dash with a reason, but only once data has arrived", () => {
   assert.equal(withUnit("tide", null), "—");
-  const set: ForecastSet = {
-    forecasts: {},
-    status: { noaa: { state: "loading" }, openMeteo: { state: "loading" } },
-  };
   const now = asInstant(Date.UTC(2026, 11, 31, 20));
-  const rows = selectHeroMetrics(init(now), set, now);
-  for (const { text } of rows) {
+  const fetchedAt = now;
+  const arrived: ForecastSet = { forecasts: {}, status: { noaa: { state: "fresh", fetchedAt }, openMeteo: { state: "stale", fetchedAt } } };
+  for (const { text } of selectHeroMetrics(init(now), arrived, now)) {
     assert.deepEqual([text.value, text.unit, text.reason], ["—", "", "No forecast for this time"], text.label);
+  }
+  // DS §4: while loading or on error the status note speaks; no per-value reason.
+  const waiting: ForecastSet = { forecasts: {}, status: { noaa: { state: "loading" }, openMeteo: { state: "error", error: "timeout" } } };
+  for (const { text } of selectHeroMetrics(init(now), waiting, now)) {
+    assert.deepEqual([text.value, text.reason], ["—", undefined], text.label);
   }
 });

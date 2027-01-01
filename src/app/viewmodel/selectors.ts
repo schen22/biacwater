@@ -62,13 +62,17 @@ function rangeStatus(set: ForecastSet, source: SourceId, readings: readonly Numb
   return { ...status, note: words.noForecastDate };
 }
 
-const missing = (value: string): { reason?: string } => (value === NO_VALUE ? { reason: words.noForecastTime } : {});
+/** The hover reason for a "—" (DS §4): only when the data arrived; loading and error speak through the status note. */
+const missing = (value: string, status: Status): { reason?: string } =>
+  value === NO_VALUE && (status.state === "fresh" || status.state === "stale") ? { reason: words.noForecastTime } : {};
 
 function nextTide(set: ForecastSet, t: Instant): string | undefined {
   const next = nextOf(set, ["highTide", "lowTide"], t);
   if (!next || next.value === null) return undefined;
   const name = next.type === "highTide" ? words.nextHigh : words.nextLow;
-  return `${name} ${formatTime(next.time, "clock")} · ${withUnit(next.type, next.value)}`;
+  // DS §5: a time outside the selected day shows its date (views are one day, so the cursor's day).
+  const when = formatTime(next.time, dayKeyOf(next.time) === dayKeyOf(t) ? "clock" : "full");
+  return `${name} ${when} · ${withUnit(next.type, next.value)}`;
 }
 
 /** Sunrise and sunset of the Pacific day `t` falls on. */
@@ -92,18 +96,18 @@ function heroMetric(set: ForecastSet, id: HeroMetricId, t: Instant, now: Instant
   if (!isNumberType(id)) {
     const category = categoryAt(set, id, t);
     const value = category === null ? NO_VALUE : category === "day" || category === "night" ? daylightWords[category] : skyWords[category];
-    return { ...base, text: { label, value, unit: "", ...missing(value), ...extra } };
+    return { ...base, text: { label, value, unit: "", ...missing(value, base.status), ...extra } };
   }
   const number = valueAt(set, id, t);
   if ("show" in type) {
     const value = number === null ? NO_VALUE : compassName(Math.round(number));
-    const text = { label, value, unit: "", ...missing(value), ...extra };
+    const text = { label, value, unit: "", ...missing(value, base.status), ...extra };
     return { ...base, text, ...(number !== null && { rotateDeg: downwind(number) }) };
   }
   const trend = def.trend ? trendAt(set, id, t) : null;
   const value = formatNumber(id, number);
   const unit = number === null ? "" : unitSuffix(id);
-  const text = { label, value, unit, ...missing(value), ...extra };
+  const text = { label, value, unit, ...missing(value, base.status), ...extra };
   return { ...base, text: { ...text, ...(trend && { trend: trendWords[trend] }) }, ...(trend && { trend }) };
 }
 

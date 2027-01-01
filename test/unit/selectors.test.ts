@@ -205,3 +205,10 @@ test("selectors: trend has words and is spoken", () => {
   assert.deepEqual(spokenTide([2.9, 2.5]), ["Falling", "3:15 PM, tide 2.9 feet falling"]);
   assert.deepEqual(spokenTide([2.9, 2.9]), ["Steady", "3:15 PM, tide 2.9 feet steady"]);
 });
+
+test("selectors: next tide after the selected day shows its date", () => {
+  const late = moveCursor(state, at(23, 0));
+  const lateSet: ForecastSet = { ...set, forecasts: { ...set.forecasts, highTide: [num("highTide", at(31, 4), 5.84)] } };
+  const tide = selectHeroMetrics(late, lateSet, at(23, 0), ["tide"])[0];
+  assert.match(tide?.text.detail ?? "", /^Next high Fri, Jan 1 · 7:04 AM/);
+});
