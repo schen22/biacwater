@@ -58,4 +58,6 @@ every project → `~/.claude` (see `~/.claude/CLAUDE.md`).
 - 2026-12-31 · A whole-doc reviewer of `docs/system-design.md` (~620 lines) plus two other docs cost
   64k tokens. Review the design doc by section (time, data, service, view models) at ~600 lines and up.
 - 2026-12-31 · `npm run serve` broke while every gate passed: the gate only built. A path Sarah
-  uses must be exercised by the gate (now `scripts/serve-smoke.sh`); add the browser check at M4.
+  uses must be exercised by the gate (`scripts/serve-smoke.sh`, `scripts/browser-check.sh`).
+- 2026-12-31 · Browsers: only `scripts/browser-check.sh` (headless, throwaway profile, inside the
+  sandbox; Sarah approved). Helper briefs say "never launch a browser"; never puppeteer, never her profile.

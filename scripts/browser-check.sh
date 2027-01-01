@@ -1,0 +1,28 @@
+#!/bin/sh
+# Loads the built home page in headless Chrome (inside the sandbox, with a throwaway profile; never
+# the owner's profile or tabs) and checks the app ran: date bar filled, six hero metrics rendered,
+# no "undefined"/"NaN", no uncaught error in the console. Prints one line.
+# Usage: scripts/browser-check.sh <built site dir>
+site=${1:?built site dir}
+chrome=${CHROME_PATH:-"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"}
+[ -x "$chrome" ] || { echo "browser: skipped (no Chrome)"; exit 0; }
+port=8392
+tmp=$(mktemp -d)
+python3 -I -m http.server $port --bind 127.0.0.1 --directory "$site" > /dev/null 2>&1 &
+server=$!
+trap 'kill $server 2>/dev/null; wait $server 2>/dev/null; rm -rf "$tmp"' EXIT
+for _ in $(seq 1 20); do curl -s -o /dev/null "http://127.0.0.1:$port/" && break; sleep 0.25; done
+"$chrome" --headless=new --disable-gpu --no-first-run --no-default-browser-check \
+  --user-data-dir="$tmp/profile" --enable-logging=stderr --v=0 \
+  --virtual-time-budget=8000 --timeout=20000 --dump-dom "http://127.0.0.1:$port/" \
+  > "$tmp/dom.html" 2> "$tmp/chrome.log"
+bad=""
+grep -q 'data-slot="label"[^>]*>[^<][^<]*</p>' "$tmp/dom.html" || bad="$bad date-bar-empty"
+metrics=$(grep -o 'class="hero-metric' "$tmp/dom.html" | wc -l | tr -d ' ')
+[ "$metrics" -ge 6 ] || bad="$bad hero-metrics=$metrics"
+grep -qE '>[^<]*(undefined|NaN)[^<]*<' "$tmp/dom.html" && bad="$bad undefined-or-NaN"
+errors=$(grep -E 'CONSOLE.*(Uncaught|Error)' "$tmp/chrome.log" | head -2)
+[ -z "$errors" ] || bad="$bad console-error"
+if [ -z "$bad" ]; then echo "browser: ok ($metrics hero metrics)"; exit 0; fi
+echo "browser: FAILED$bad"; [ -n "$errors" ] && echo "$errors" | cut -c1-200
+exit 1

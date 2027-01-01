@@ -1,5 +1,5 @@
 #!/bin/sh
-# Full gate in ~7 lines: type check, scratch build, stray .md check, dev-server smoke, all tests.
+# Full gate in ~7 lines: type check, scratch build, stray .md check, dev-server smoke, headless-Chrome page check, all tests.
 # Exit status is non-zero if any part fails.
 cd "$(dirname "$0")/.." || exit 1
 out=$(mktemp -d)
@@ -13,8 +13,9 @@ tail -1 "$out/build.log"
 echo "md in output: $(find "$out/site" -name '*.md' | wc -l | tr -d ' ')"
 
 scripts/serve-smoke.sh; serve=$?
+scripts/browser-check.sh "$out/site"; browser=$?
 
 SITE_OUT="$out/site" node --test test/*.test.js $(find test/unit -name '*.test.ts' 2>/dev/null) > "$out/test.log" 2>&1
 status=$?
 grep -E "^ℹ (tests|pass|fail) |^✖ [a-z]" "$out/test.log" | grep -v "failing tests:" | sort -u
-[ $tsc -eq 0 ] && [ $build -eq 0 ] && [ $serve -eq 0 ] && [ $status -eq 0 ]
+[ $tsc -eq 0 ] && [ $build -eq 0 ] && [ $serve -eq 0 ] && [ $browser -eq 0 ] && [ $status -eq 0 ]
