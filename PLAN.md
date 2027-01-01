@@ -124,3 +124,5 @@ None.
   → footer (credits, "Built with Claude", MLLW). One cursor across charts; grid when wide.
 - 2026-12-31 · Overnight token cap: M4 only, 2 helpers + 2 reviewers, hard stop ~6 AM; Sarah uses
   Claude from 9 AM.
+- 2026-12-31 · Sarah asked to deploy: M4 + her UI feedback live at biacwater.pages.dev (commit 18d14f1,
+  live NOAA build, 396 tide days, browser check ok). Its latest UI commits hadn't had Gate 2 yet.
