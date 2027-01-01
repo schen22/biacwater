@@ -32,6 +32,13 @@ export function unitSuffix(type: NumberTypeId): string {
 export const withUnit = (type: NumberTypeId, value: number | null): string =>
   value === null ? NO_VALUE : `${formatNumber(type, value)}${unitSuffix(type)}`;
 
+/** "2–9 kt", the unit once; one number when both ends read the same; "—" when there is no data. */
+export function formatRange(type: NumberTypeId, low: number | null, high: number | null): string {
+  if (low === null || high === null) return NO_VALUE;
+  const from = formatNumber(type, low);
+  return from === formatNumber(type, high) ? withUnit(type, high) : `${from}–${withUnit(type, high)}`;
+}
+
 /** The 16-point name of a direction in degrees. */
 export const compassName = (degrees: number): string => compassPoints[Math.round(degrees / 22.5) % 16]!;
 

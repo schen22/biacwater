@@ -10,7 +10,7 @@ import type { CategoryForecast, Forecast, ForecastSet, Instant, NumberForecast, 
 import { parseOpenMeteo } from "../../src/app/service/providers/open-meteo.ts";
 import { init, moveCursor, pickDate } from "../../src/app/viewmodel/actions.ts";
 import {
-  fitRange, selectChart, selectCursor, selectHeroMetrics, selectSelection, selectSources, selectTideTable,
+  fitRange, selectChart, selectCursor, selectDayStats, selectDaySummary, selectHeroMetrics, selectSelection, selectSources, selectTideTable,
 } from "../../src/app/viewmodel/selectors.ts";
 
 const today = parseDayKey("2026-12-31")!;
@@ -227,4 +227,70 @@ test("selectors: temperature and rain ranges fit the day; tide and wind stay fix
   assert.deepEqual(fitRange([0, 0.02, 0.16], rain), [0, 0.2]);
   assert.deepEqual(fitRange([0, 0, 0], rain), [0, 0.1]); // a dry day doesn't magnify drizzle noise
   assert.deepEqual(selectChart("tide", state, set, at(15, 15)).yRange, [-2, 10]);
+});
+
+const dayReadings: ForecastSet["forecasts"] = {
+  // 00:00 is the hour ending at the range start (yesterday's rain); 24:00 is today's last hour.
+  precipitationAmount: [num("precipitationAmount", at(0), 1), num("precipitationAmount", at(10), 0.1), num("precipitationAmount", at(24), 0.14)],
+  precipitationChance: [num("precipitationChance", at(0), 90), num("precipitationChance", at(10), 60), num("precipitationChance", at(11), null)],
+  temperature: [num("temperature", at(5), 46), num("temperature", at(14), 55)],
+  sky: [cat("sky", at(0), "thunder"), cat("sky", at(9), "cloudy"), cat("sky", at(10), "rain"), cat("sky", at(11), "unknown"), cat("sky", at(12), "clear")],
+  wind: [num("wind", at(5), 2), num("wind", at(14), 9)],
+  windGust: [num("windGust", at(5), 4), num("windGust", at(14), 19)],
+  humidity: [num("humidity", at(3), 97), num("humidity", at(9), 80), num("humidity", at(15), 55), num("humidity", at(21), 90)],
+  daylight: [cat("daylight", at(7, 23), "day"), cat("daylight", at(17), "night")],
+};
+const daySet: ForecastSet = { forecasts: dayReadings, status: set.status };
+
+test("day stats: rain total, high/low, most severe sky, wind range, max gust, daytime humidity range", () => {
+  const range = dayRange(today, 1);
+  const stats = selectDayStats(daySet, range);
+  assert.deepEqual({ ...stats, rainTotal: Number(stats.rainTotal!.toFixed(2)) }, {
+    rainTotal: 0.24, rainChanceMax: 60, tempHigh: 55, tempLow: 46, sky: "rain",
+    windMin: 2, windMax: 9, gustMax: 19, humidityMin: 55, humidityMax: 80,
+  });
+  assert.equal(selectDayStats(daySet, dayRange(today, 1)), stats, "memoised on the set and the range");
+  const noSun = selectDayStats({ ...daySet, forecasts: { ...dayReadings, daylight: [] } }, range);
+  assert.deepEqual([noSun.humidityMin, noSun.humidityMax], [55, 97], "whole range without sunrise or sunset");
+  assert.deepEqual(selectDaySummary(state, daySet, at(15, 15)), {
+    status: { state: "fresh" },
+    items: [
+      { label: "Rain", value: "0.24\u2009in" },
+      { label: "High / low", value: "55°F / 46°F" },
+      { label: "Sky", value: "Rain" },
+      { label: "Wind", value: "2–9\u2009kt" },
+      { label: "Gusts", value: "to 19\u2009kt" },
+      { label: "Humidity", value: "55–80%" },
+    ],
+  });
+});
+
+test("day stats: null for missing data; the hour ending at the range start is excluded", () => {
+  const range = dayRange(today, 1);
+  const edge: ForecastSet = {
+    ...set,
+    forecasts: {
+      precipitationAmount: [num("precipitationAmount", at(0), 1)],
+      precipitationChance: [num("precipitationChance", at(0), 90)],
+      sky: [cat("sky", at(0), "thunder"), cat("sky", at(5), "unknown")],
+    },
+  };
+  assert.deepEqual(selectDayStats(edge, range), {
+    rainTotal: null, rainChanceMax: null, tempHigh: null, tempLow: null, sky: "unknown",
+    windMin: null, windMax: null, gustMax: null, humidityMin: null, humidityMax: null,
+  });
+  const empty = selectDaySummary(state, { ...set, forecasts: {} }, at(15, 15));
+  assert.deepEqual(empty.items.map((i) => i.value), ["—", "—", "—", "—", "—", "—"]);
+  assert.deepEqual(empty.status, { state: "fresh", note: "No forecast for this date" });
+});
+
+test("selectors: chart summaries for temperature, rain and wind; none for tide", () => {
+  const summary = (id: "temperature" | "precipitation" | "wind" | "tide", from: ForecastSet = daySet) =>
+    selectChart(id, state, from, at(15, 15)).summary;
+  assert.equal(summary("temperature"), "High 55°F · Low 46°F");
+  assert.equal(summary("precipitation"), "Total 0.24\u2009in · chance up to 60%");
+  assert.equal(summary("wind"), "2–9\u2009kt · gusts to 19\u2009kt");
+  assert.equal(summary("tide"), undefined);
+  const none = { ...set, forecasts: {} };
+  assert.deepEqual([summary("temperature", none), summary("precipitation", none), summary("wind", none)], [undefined, undefined, undefined]);
 });

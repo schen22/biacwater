@@ -35,6 +35,20 @@ export const chartTitles: Record<ChartId, string> = {
 export const tideWords = { highTide: "High", lowTide: "Low" } as const;
 export const tideColumns = ["Tide", "Time", "Height"] as const;
 
+/** The day summary's labels, in screen order. */
+export const dayLabels = {
+  rain: "Rain", highLow: "High / low", sky: "Sky", wind: "Wind", gusts: "Gusts", humidity: "Humidity",
+} as const;
+
+export const upTo = (value: string): string => `to ${value}`;
+
+/** The line under a chart; the arguments are formatted values, and a missing second one is left out. */
+export const chartSummaries = {
+  temperature: (high: string, low: string): string => `High ${high} · Low ${low}`,
+  precipitation: (total: string, chance?: string): string => `Total ${total}${chance ? ` · chance up to ${chance}` : ""}`,
+  wind: (range: string, gust?: string): string => `${range}${gust ? ` · gusts ${upTo(gust)}` : ""}`,
+} as const;
+
 export const words = {
   today: "Today",
   nextHigh: "Next high",

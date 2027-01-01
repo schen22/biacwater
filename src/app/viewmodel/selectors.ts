@@ -1,5 +1,5 @@
 // Pure derivations from state and data (docs/system-design.md §5.3).
-import { Daylight, LoadState, Sources } from "../model/enums.ts";
+import { Daylight, LoadState, Sky, Sources } from "../model/enums.ts";
 import type { SourceId } from "../model/enums.ts";
 import { ForecastTypes, isNumberType } from "../model/forecast-types.ts";
 import { categoryAt, forecastsIn, MAX_GAP, nextOf, trendAt, valueAt } from "../model/lookup.ts";
@@ -7,9 +7,9 @@ import { Charts, HeroMetrics, heroMetricIds } from "../model/presentation.ts";
 import type { ChartDef, ChartId, HeroMetricDef, HeroMetricId } from "../model/presentation.ts";
 import { asInstant, dayKeyOf, dayRange, formatTime, hourOf, MINUTE, toMinute } from "../model/time.ts";
 import type { CategoryForecast, DayKey, ForecastSet, Instant, NumberForecast, Selection, TimeRange } from "../model/types.ts";
-import { chartTitles, daylightWords, metricLabels, NO_VALUE, skyWords, tideColumns, tideWords, trendWords, words } from "./copy.ts";
-import { compassName, downwind, formatNumber, formatStatus, spoken, unitSuffix, unitSymbol, withUnit } from "./format.ts";
-import type { AppState, ChartVM, CursorVM, HeroMetricVM, SelectionVM, SourceVM, Status, TableVM } from "./types.ts";
+import { chartSummaries, chartTitles, dayLabels, daylightWords, metricLabels, NO_VALUE, skyWords, tideColumns, tideWords, trendWords, upTo, words } from "./copy.ts";
+import { compassName, downwind, formatNumber, formatRange, formatStatus, spoken, unitSuffix, unitSymbol, withUnit } from "./format.ts";
+import type { AppState, ChartVM, CursorVM, DayStats, DaySummaryVM, HeroMetricVM, SelectionVM, SourceVM, Status, TableVM } from "./types.ts";
 
 /** Today and the 15 days after it: as far as the forecast goes. */
 export const AVAILABLE_DAYS = 16;
@@ -55,10 +55,10 @@ export const selectSelection = (state: AppState, now: Instant): SelectionVM => s
 const statusOf = (set: ForecastSet, source: SourceId, now: Instant): Status => formatStatus(source, set.status[source], now);
 
 /** The source's status, noting when it is fresh yet has no reading for the selected dates. */
-function rangeStatus(set: ForecastSet, source: SourceId, readings: readonly NumberForecast[], now: Instant): Status {
+function rangeStatus(set: ForecastSet, source: SourceId, hasData: boolean, now: Instant): Status {
   const status = statusOf(set, source, now);
   const arrived = status.state === LoadState.fresh || status.state === LoadState.stale;
-  if (!arrived || readings.some((f) => f.value !== null)) return status;
+  if (!arrived || hasData) return status;
   // Cached data keeps its "as of" note beside the empty-date one.
   return { ...status, note: status.note ? `${words.noForecastDate} · ${status.note}` : words.noForecastDate };
 }
@@ -170,6 +170,90 @@ function nightSpans(set: ForecastSet, { start, end }: TimeRange): TimeRange[] {
   return spans;
 }
 
+/** Least severe first: a day is named for its worst hour, as Open-Meteo's daily weather code is. */
+const SEVERITY: readonly Sky[] = [
+  Sky.unknown, Sky.clear, Sky.partlyCloudy, Sky.cloudy, Sky.fog, Sky.drizzle, Sky.showers, Sky.rain, Sky.snow, Sky.thunder,
+];
+
+const valuesOf = (readings: readonly NumberForecast[]): number[] => readings.flatMap((f) => (f.value === null ? [] : [f.value]));
+const least = (values: readonly number[]): number | null => (values.length ? Math.min(...values) : null);
+const most = (values: readonly number[]): number | null => (values.length ? Math.max(...values) : null);
+
+const dayStats = lastCall((set: ForecastSet, start: Instant, end: Instant): DayStats => {
+  const range = { start, end };
+  // An hourly total is stamped at the end of its hour, so the day's hours are those in (start, end].
+  const hours = { start: asInstant(start + 1), end: asInstant(end + 1) };
+  const values = (type: NumberForecast["type"], within: TimeRange = range) => valuesOf(numbersIn(set, type, within));
+
+  const rain = values("precipitationAmount", hours);
+  const temperature = values("temperature");
+  const wind = values("wind");
+  const sky = (forecastsIn(set, "sky", hours) as readonly CategoryForecast[])
+    .flatMap((f) => (f.value === null ? [] : [f.value as Sky]))
+    .reduce<Sky | null>((worst, next) => (worst === null || SEVERITY.indexOf(next) > SEVERITY.indexOf(worst) ? next : worst), null);
+  // Daytime is what no night span covers; with no sunrise or sunset to go by, the whole range.
+  const nights = forecastsIn(set, "daylight", range).length ? nightSpans(set, range) : [];
+  const humidity = valuesOf(
+    numbersIn(set, "humidity", range).filter((f) => !nights.some((night) => f.time >= night.start && f.time < night.end)),
+  );
+
+  return {
+    rainTotal: rain.length ? rain.reduce((sum, amount) => sum + amount, 0) : null,
+    rainChanceMax: most(values("precipitationChance", hours)),
+    tempHigh: most(temperature),
+    tempLow: least(temperature),
+    sky,
+    windMin: least(wind),
+    windMax: most(wind),
+    gustMax: most(values("windGust")),
+    humidityMin: least(humidity),
+    humidityMax: most(humidity),
+  };
+});
+
+/** Shared by the day summary and the chart lines, so the figures are computed once. */
+export const selectDayStats = (set: ForecastSet, { start, end }: TimeRange): DayStats => dayStats(set, start, end);
+
+const daySummary = lastCall((set: ForecastSet, start: Instant, end: Instant, nowMinute: Instant): DaySummaryVM => {
+  const s = dayStats(set, start, end);
+  const highLow = s.tempHigh === null ? NO_VALUE : `${withUnit("temperature", s.tempHigh)} / ${withUnit("temperature", s.tempLow)}`;
+  return {
+    items: [
+      { label: dayLabels.rain, value: withUnit("precipitationAmount", s.rainTotal) },
+      { label: dayLabels.highLow, value: highLow },
+      { label: dayLabels.sky, value: s.sky === null ? NO_VALUE : skyWords[s.sky] },
+      { label: dayLabels.wind, value: formatRange("wind", s.windMin, s.windMax) },
+      { label: dayLabels.gusts, value: s.gustMax === null ? NO_VALUE : upTo(withUnit("windGust", s.gustMax)) },
+      { label: dayLabels.humidity, value: formatRange("humidity", s.humidityMin, s.humidityMax) },
+    ],
+    status: rangeStatus(set, "openMeteo", Object.values(s).some((v) => v !== null), nowMinute),
+  };
+});
+
+export function selectDaySummary(state: AppState, set: ForecastSet, now: Instant): DaySummaryVM {
+  const { start, end } = selectTimeRange(state);
+  return daySummary(set, start, end, toMinute(now));
+}
+
+/** The line under a chart; none for tide, or when the day has no data for it. */
+function chartSummary(id: ChartId, s: DayStats): string | undefined {
+  switch (id) {
+    case "tide": return undefined;
+    case "temperature":
+      return s.tempHigh === null ? undefined : chartSummaries.temperature(withUnit("temperature", s.tempHigh), withUnit("temperature", s.tempLow));
+    case "precipitation":
+      return s.rainTotal === null ? undefined : chartSummaries.precipitation(
+        withUnit("precipitationAmount", s.rainTotal),
+        s.rainChanceMax === null ? undefined : withUnit("precipitationChance", s.rainChanceMax),
+      );
+    case "wind":
+      return s.windMax === null ? undefined : chartSummaries.wind(
+        formatRange("wind", s.windMin, s.windMax),
+        s.gustMax === null ? undefined : withUnit("windGust", s.gustMax),
+      );
+  }
+}
+
 /** Chart points, with a null wherever readings are too far apart, so no line crosses the gap. */
 function gapped(readings: readonly NumberForecast[]): [Instant, number | null][] {
   return readings.flatMap((f, i) => {
@@ -243,15 +327,18 @@ function buildChart(id: ChartId, set: ForecastSet, start: Instant, end: Instant,
     .filter((v): v is number => v !== null);
   const [low, high] = def.fit && values.length ? fitRange(values, def.fit) : widen(def.yRange, values);
 
+  const summary = chartSummary(id, dayStats(set, start, end));
+
   return {
     id, timeRange, series, marks,
+    ...(summary !== undefined && { summary }),
     ticks: ticksIn(timeRange),
     title: `${chartTitles[id]} · ${unitSymbol(main)}`,
     ...(arrows && { arrows }),
     night: def.night ? nightSpans(set, timeRange) : [],
     yRange: [low, high],
     ...(nowMinute >= start && nowMinute < end && { now: nowMinute }),
-    status: rangeStatus(set, source, numbersIn(set, main, timeRange), nowMinute),
+    status: rangeStatus(set, source, numbersIn(set, main, timeRange).some((f) => f.value !== null), nowMinute),
     sourceUrl: Sources[source].url,
   };
 }
@@ -276,7 +363,7 @@ const tideTable = lastCall((set: ForecastSet, start: Instant, end: Instant, nowM
     .map((f) => ({ f, name: f.type === "highTide" ? tideWords.highTide : tideWords.lowTide }))
     .sort((a, b) => a.f.time - b.f.time)
     .map(({ f, name }) => [name, formatTime(f.time, "clock"), withUnit(f.type, f.value)]);
-  return { columns: [...tideColumns], rows, status: rangeStatus(set, ForecastTypes.highTide.source, readings, nowMinute) };
+  return { columns: [...tideColumns], rows, status: rangeStatus(set, ForecastTypes.highTide.source, readings.some((f) => f.value !== null), nowMinute) };
 });
 
 export function selectTideTable(state: AppState, set: ForecastSet, now: Instant): TableVM {

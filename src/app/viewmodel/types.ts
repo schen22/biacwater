@@ -1,5 +1,5 @@
 // State and view-model shapes (docs/system-design.md §5.1–5.2).
-import type { ColorToken, IconId, LoadState, SourceId, Trend } from "../model/enums.ts";
+import type { ColorToken, IconId, LoadState, Sky, SourceId, Trend } from "../model/enums.ts";
 import type { NumberTypeId } from "../model/forecast-types.ts";
 import type { ChartId, ChartSeriesDef } from "../model/presentation.ts";
 import type { DayKey, Instant, Selection, TimeRange } from "../model/types.ts";
@@ -38,6 +38,27 @@ export interface HeroMetricVM {
   readonly sourceUrl: string;
 }
 
+/** One day's figures, numbers only; null when there is no data. */
+export interface DayStats {
+  readonly rainTotal: number | null;
+  readonly rainChanceMax: number | null;
+  readonly tempHigh: number | null;
+  readonly tempLow: number | null;
+  /** The most severe condition of the day. */
+  readonly sky: Sky | null;
+  readonly windMin: number | null;
+  readonly windMax: number | null;
+  readonly gustMax: number | null;
+  /** Daytime only. */
+  readonly humidityMin: number | null;
+  readonly humidityMax: number | null;
+}
+
+export interface DaySummaryVM {
+  readonly items: readonly { readonly label: string; readonly value: string }[];
+  readonly status: Status;
+}
+
 /** The hover card and the range input. */
 export interface CursorVM {
   readonly t: Instant;
@@ -69,6 +90,8 @@ export interface ChartVM {
   readonly yRange: [number, number];
   /** Present when now is inside the time range. */
   readonly now?: Instant;
+  /** The day's figures in one line; the tide chart has its table instead. */
+  readonly summary?: string;
   readonly status: Status;
   readonly sourceUrl: string;
 }
