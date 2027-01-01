@@ -18,6 +18,8 @@ What to build: [PRD](prd.md). How: [system design](docs/system-design.md).
 - Replace the placeholder palette in `tokens.css` and verify contrast pairs in
   `docs/design-system.md`; replace `wk-wordmark.liquid`.
 - Deploy to Cloudflare Pages (`biacwater.pages.dev`) + monthly scheduled rebuild.
+- Design-system checks in the gate from milestone 1 ([design system: Checks](docs/design-system.md#checks-in-npm-run-gate));
+  `/components/` fixture page once the first two components exist.
 - Measure against [PRD: Performance targets](prd.md#performance-targets-measure-then-re-evaluate-not-a-blocker).
 
 ## Later
@@ -67,3 +69,12 @@ None.
   with no step grid; the selected day is derived from the cursor ([system design: Time](docs/system-design.md#2-time-model)).
 - 2026-12-31 · Every query carries an explicit `TimeRange` built once by `dayRange(startDay, days)`
   from what the user picked; `addDays`/`dayBounds` dropped. State stores the selection, not the range.
+- 2026-12-31 · Data model: one `ForecastTypes` registry (11 types) + `Forecast {type, time, value,
+  unit, source}`; number and category kinds. Sky and daylight are categories; sunrise/sunset are
+  `daylight` changing to day/night. Precipitation split into chance and amount. High/low tides use
+  NOAA's published times. Trend, next tide and minute values are calculated, not stored.
+- 2026-12-31 · Wind shows as three hero metrics (speed, gusts, direction). Hero view models carry
+  formatted text. Tide 1 decimal. Wind arrow points downwind.
+- 2026-12-31 · Charts drawn with uPlot (23 KB gz; Chart.js measured 64 KB, over budget alone).
+- 2026-12-31 · Design system holds data-presentation rules (numbers, states, time, chart anatomy,
+  colour) and the gate checks that enforce them.

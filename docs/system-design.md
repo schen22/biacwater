@@ -8,10 +8,11 @@ decisions: [PLAN](../PLAN.md). Colours, type and spacing: [design system](design
 What the user picks (a start day and a length) becomes one explicit `TimeRange` in one function,
 `dayRange`, and that range is passed unchanged to the service, the tide files, the charts and
 the cursor.
-Every measured thing is a `Series` on a regular time grid (`start + i × step`), so the value at
-any cursor time is one index calculation. Providers turn raw API JSON into `Series`; the
-`WeatherService` merges them into one immutable `ForecastSet`; pure selectors turn
-`(AppState, ForecastSet)` into view models; views only render view models.
+Each thing we show is a **forecast type**, described once (unit, decimals, source, how to fill
+minutes between readings). Each value is a **`Forecast`** `{type, time, value, unit, source}`.
+Providers turn raw API JSON into `Forecast` lists; the `WeatherService` merges them into one
+immutable `ForecastSet`; pure selectors turn `(AppState, ForecastSet)` into display-ready view
+models; views only render view models. Trend, next tide and the value at any minute are calculated.
 
 **Terms**
 
@@ -21,9 +22,9 @@ any cursor time is one index calculation. Providers turn raw API JSON into `Seri
 | DayKey | A Pacific calendar day, `"YYYY-MM-DD"` |
 | Selection | What the user picked: `{startDay, days}` |
 | TimeRange | `{start, end}` instants, end exclusive; every query carries one |
-| Quantity | One measurable thing with one canonical unit, e.g. `windGust` in kt (`QuantityId`) |
-| Series | Values of one quantity on a regular grid of instants |
-| Provider | Adapter that fetches one source and returns `Series` |
+| Forecast type | One thing we show (`wind`, `tide`, `sky` …), described once in `ForecastTypes` |
+| Forecast | One value of a forecast type at one time |
+| Provider | Adapter that fetches one source and returns `Forecast` lists |
 | View model (VM) | Plain object holding display-ready strings and coordinates |
 
 ---
@@ -49,10 +50,10 @@ flowchart LR
 
 | Layer | Folder | May import | Knows about |
 |---|---|---|---|
-| Model | `src/assets/js/model/` | nothing | time, types, `valueAt`, metric registry |
+| Model | `src/assets/js/model/` | nothing | time, types, forecast types, lookups (`valueAt` …), presentation registries |
 | Service | `src/assets/js/service/` | model | HTTP, JSON shapes of each API, cache |
 | View model | `src/assets/js/viewmodel/` | model | state, formatting, copy; **not** HTTP or DOM |
-| View | `src/assets/js/view/` + `src/_includes/components/` | viewmodel | DOM, SVG, events |
+| View | `src/assets/js/view/` + `src/_includes/components/` | viewmodel | DOM, uPlot, events |
 | Composition root | `src/assets/js/app.ts` | all | wiring only, no logic |
 
 `test/layers.test.ts` parses the `import` lines and fails when a file crosses this table. The
@@ -99,8 +100,8 @@ Checked 2026-12-31: Open-Meteo's first `minutely_15` slot is `1798704000`, which
 
 ### 2.3 `model/time.ts` — the only file that knows about Pacific time
 
-Five public functions. There are no "steps": `valueAt` answers for any instant, and the sampling
-interval belongs to each `Series`, not to time.
+Five public functions. There are no "steps": `valueAt` answers for any instant, and how often
+readings come belongs to each forecast type, not to time.
 
 ```ts
 export const TZ = "America/Los_Angeles";
@@ -166,7 +167,7 @@ day's length.
 | 6 | Page asks for data | `weather.load(range, onUpdate)` | |
 | 6a | ↳ weather | `OpenMeteoProvider`: one request for `available`, cached | 16 days in memory |
 | 6b | ↳ tide | `TideFileProvider`: the files for the days in `range` | `/data/tide/2026-12-31.json` |
-| 7 | Numbers appear | `selectHeroMetrics(state, set)` at `cursor` | tide, wind, air … |
+| 7 | Numbers appear | `selectHeroMetrics(state, set)` at `cursor` | tide, wind, gusts, direction … |
 | 8 | Graphs appear | `selectChart(id, state, set)`: x from `range.start` to `range.end` | |
 | 9 | Drags to 4:12 PM | `moveCursor(s, t)`: whole minute, clamped to `range` | readout updates; no data calls |
 | 10 | Picks Jan 3 | `pickDate(s, "2027-01-03")` → `range = dayRange("2027-01-03", 1)` → `weather.load(range)` | weather from memory; fetches `2027-01-03.json` |
@@ -177,179 +178,177 @@ day's length.
 
 ## 3. Data model
 
-### 3.1 Enums: one registry per idea, types derived from it
+One **forecast type** per thing we show, described once. One **`Forecast`** per value at a time.
+Everything else (trend, next tide, value at 4:12 PM, status) is calculated, not stored.
 
-No unit, quantity, trend or status is written as a bare string anywhere else. Each lives in one
-`as const` object in `model/enums.ts`. The TypeScript type comes from the object, so adding an
-entry is the only step, and the compiler lists every place that must handle it.
+### 3.1 The forecast types (`model/forecast-types.ts`)
+
+| Type | Kind | Unit | Decimals | Between readings | Source | Readings |
+|---|---|---|---|---|---|---|
+| `wind` | number | knots | 0 | `line` | openMeteo | every 15 min |
+| `windGust` | number | knots | 0 | `line` | openMeteo | every 15 min |
+| `windDirection` | number (shown as compass, arrow points downwind) | degrees | 0 | `shortestTurn` | openMeteo | every 15 min |
+| `tide` | number | feet (MLLW) | 1 | `line` | noaa | every 15 min |
+| `highTide` | number | feet | 1 | `none` | noaa | ~2 a day, NOAA's published times |
+| `lowTide` | number | feet | 1 | `none` | noaa | ~2 a day, NOAA's published times |
+| `temperature` | number | fahrenheit | 0 | `line` | openMeteo | hourly |
+| `precipitationChance` | number | percent | 0 | `hourEnding` | openMeteo | hourly |
+| `precipitationAmount` | number | inches | 2 | `hourEnding` | openMeteo | hourly |
+| `sky` | category (`Sky`) | — | — | `hold` | openMeteo | hourly |
+| `daylight` | category (`Daylight`) | — | — | `hold` | openMeteo | 2 a day: `day` at sunrise, `night` at sunset |
 
 ```ts
-// model/enums.ts — the pattern, used for every enum below
-export const Trend = { rising: "rising", falling: "falling", steady: "steady" } as const;
-export type Trend = (typeof Trend)[keyof typeof Trend];     // "rising" | "falling" | "steady"
+export const ForecastTypes = {
+  wind:                { kind: "number",   unit: "knots",      decimals: 0, between: "line",         source: "openMeteo" },
+  windGust:            { kind: "number",   unit: "knots",      decimals: 0, between: "line",         source: "openMeteo" },
+  windDirection:       { kind: "number",   unit: "degrees",    decimals: 0, between: "shortestTurn", source: "openMeteo", show: "compass" },
+  tide:                { kind: "number",   unit: "feet",       decimals: 1, between: "line",         source: "noaa", datum: "MLLW" },
+  highTide:            { kind: "number",   unit: "feet",       decimals: 1, between: "none",         source: "noaa" },
+  lowTide:             { kind: "number",   unit: "feet",       decimals: 1, between: "none",         source: "noaa" },
+  temperature:         { kind: "number",   unit: "fahrenheit", decimals: 0, between: "line",         source: "openMeteo" },
+  precipitationChance: { kind: "number",   unit: "percent",    decimals: 0, between: "hourEnding",   source: "openMeteo" },
+  precipitationAmount: { kind: "number",   unit: "inches",     decimals: 2, between: "hourEnding",   source: "openMeteo" },
+  sky:                 { kind: "category", values: "Sky",      between: "hold",                      source: "openMeteo" },
+  daylight:            { kind: "category", values: "Daylight", between: "hold",                      source: "openMeteo" },
+} as const satisfies Record<string, ForecastTypeDef>;
+
+export type ForecastTypeId = keyof typeof ForecastTypes;
+export type NumberTypeId   = { [K in ForecastTypeId]: (typeof ForecastTypes)[K]["kind"] extends "number" ? K : never }[ForecastTypeId];
+export type CategoryTypeId = Exclude<ForecastTypeId, NumberTypeId>;
 ```
 
-| Enum | Values today | Adds a value when |
+Labels and descriptions are not in the registry: `copy.ts` holds them as
+`Record<ForecastTypeId, {label, description}>`, so a new type without wording fails to compile.
+
+### 3.2 Enums: small lookup tables the types point to (`model/enums.ts`)
+
+Each is an `as const` object with its type derived from it; adding an entry is the only step.
+
+| Enum | Values | Holds |
 |---|---|---|
-| `Dimension` | speed, length, temperature, ratio, angle, code | a new kind of measurement |
-| `UnitId` | knots, feet, fahrenheit, celsius, inches, percent, degrees, wmo | a new unit |
-| `QuantityId` | tideHeight, windSpeed, windGust, windDir, airTemp, precipAmount, precipChance, skyCode | a new weather condition |
-| `Interp` | linear, circular, nearest, bucketEnding | a new rule between samples |
-| `Trend` | rising, falling, steady | — |
-| `ExtremeType` | high, low | — |
-| `SourceId` | noaa, openMeteo | a new provider |
+| `Units` | knots, feet, fahrenheit, celsius, inches, percent, degrees | symbol ("kt", "ft", "°F" …) |
+| `Sources` | noaa, openMeteo | name, home URL, compare URL (freetides / Windfinder) |
+| `Sky` | clear, partlyCloudy, cloudy, fog, drizzle, rain, showers, snow, thunder, unknown | which weather codes map to it (the provider's lookup); `unknown` catches codes not listed |
+| `Daylight` | day, night | — |
+| `Between` | line, shortestTurn, hourEnding, hold, none | the rule for minutes between readings (§3.4) |
+| `Trend` | rising, falling, steady | — (calculated, §3.4) |
 | `LoadState` | loading, fresh, stale, error | — |
 | `LoadError` | timeout, http, parse, offline | — |
-| `SkyCondition` | clear, partlyCloudy, cloudy, fog, drizzle, rain, showers, thunder | a new WMO code group |
-
-Enums that carry data are registries: `as const satisfies Record<…, Def>` checks every entry's
-shape while keeping its literal values.
+| `Icons` | one per hero metric (wave, wind, gust, arrow, thermometer, drop, cloud, sun) | SVG symbol id |
 
 ```ts
+// the pattern, used for every enum
+export const Trend = { rising: "rising", falling: "falling", steady: "steady" } as const;
+export type Trend = (typeof Trend)[keyof typeof Trend];
+
 export const Units = {
-  knots:      { symbol: "kt", dimension: "speed" },
-  feet:       { symbol: "ft", dimension: "length" },
-  fahrenheit: { symbol: "°F", dimension: "temperature" },
-  celsius:    { symbol: "°C", dimension: "temperature" },
-  inches:     { symbol: "in", dimension: "length" },
-  percent:    { symbol: "%",  dimension: "ratio" },
-  degrees:    { symbol: "°",  dimension: "angle" },
-  wmo:        { symbol: "",   dimension: "code" },
-} as const satisfies Record<string, { symbol: string; dimension: Dimension }>;
+  knots: { symbol: "kt" }, feet: { symbol: "ft" }, fahrenheit: { symbol: "°F" }, celsius: { symbol: "°C" },
+  inches: { symbol: "in" }, percent: { symbol: "%" }, degrees: { symbol: "°" },
+} as const satisfies Record<string, { symbol: string }>;
 export type UnitId = keyof typeof Units;
-
-export const Quantities = {
-  tideHeight:   { unit: "feet",       interp: "linear",       datum: "MLLW" },
-  windSpeed:    { unit: "knots",      interp: "linear" },
-  windGust:     { unit: "knots",      interp: "linear" },
-  windDir:      { unit: "degrees",    interp: "circular" },
-  airTemp:      { unit: "fahrenheit", interp: "linear" },
-  precipAmount: { unit: "inches",     interp: "bucketEnding" },
-  precipChance: { unit: "percent",    interp: "bucketEnding" },
-  skyCode:      { unit: "wmo",        interp: "nearest" },
-} as const satisfies Record<string, { unit: UnitId; interp: Interp; datum?: string }>;
-export type QuantityId = keyof typeof Quantities;
-export type UnitOf<Q extends QuantityId> = (typeof Quantities)[Q]["unit"];
-
-export const SkyConditions = {          // WMO weather code → condition (Open-Meteo's weather_code)
-  clear: [0], partlyCloudy: [1, 2], cloudy: [3], fog: [45, 48],
-  drizzle: [51, 53, 55, 56, 57], rain: [61, 63, 65, 66, 67], showers: [80, 81, 82], thunder: [95, 96, 99],
-} as const satisfies Record<string, readonly number[]>;
-export type SkyCondition = keyof typeof SkyConditions;
 ```
 
-Where the compiler forces completeness (a missing entry is a type error, not a runtime bug):
-- `copy.ts`: `Record<QuantityId | Trend | SkyCondition | LoadState, string>`: every value has wording.
-- `format.ts`: `Record<Dimension, Formatter>` and a `convert(value, from: UnitId, to: UnitId)`
-  that only accepts two units with the same `Dimension` (°F → °C compiles, kt → ft doesn't).
-- Each provider's mapping: `Partial<Record<QuantityId, string>>` (Open-Meteo field names).
-- `switch` over any enum ends in `assertNever(x)`.
+Where the compiler forces completeness (checked with strict TypeScript 7.1 on a draft of this
+registry: each case below fails to compile):
+- a forecast type whose `unit` or `source` isn't in `Units` / `Sources`;
+- a provider's field map missing one of its types, or listing another provider's type:
+  `Record<TypesFrom<"openMeteo">, string>`, where `TypesFrom<S>` picks the types whose `source` is `S`;
+- `copy.ts` missing the wording for a type, a `Sky` / `Daylight` value, a `Trend` or a `LoadState`;
+- a chart or hero metric naming a type that doesn't exist;
+- a `switch` over an enum that misses a case (`assertNever`).
 
-`Interp` rules, for `i = (t − start) / stepMs`:
-- `linear` — mix `values[⌊i⌋]` and `values[⌈i⌉]` by the fraction of `i`.
-- `circular` — as linear, along the shorter way round the circle (350° → 10° passes 0°).
-- `nearest` — `values[round(i)]`.
-- `bucketEnding` — `values[⌈i⌉]`: Open-Meteo's hourly precipitation at 16:00 is the total for
-  15:00–16:00, so a cursor at 15:15 reads the 16:00 sample. (From Open-Meteo's docs; the fixture
-  test in commit 1 pins it down.)
-- A `null` neighbour, or `t` outside the series → `null` (shown as "—").
-
-Canonical units are the registry's `unit`. Converting (°C later) happens only in `format.ts`,
-via `convert`; the model never holds two units of one quantity.
-
-### 3.2 Types (`model/types.ts`)
-
-Branded primitives stop the classic mix-ups at compile time: seconds vs milliseconds, a DayKey vs
-any string. They exist only in types (no runtime cost) and are created only by `time.ts`.
+### 3.3 Types (`model/types.ts`)
 
 ```ts
 declare const brand: unique symbol;
 type Brand<T, B> = T & { readonly [brand]: B };
-export type Instant = Brand<number, "Instant">;   // epoch ms; only from fromUnixSeconds/fromUtc/at/toMinute
+export type Instant = Brand<number, "Instant">;   // epoch ms; only from time.ts and the providers' parse
 export type DayKey  = Brand<string, "DayKey">;    // "YYYY-MM-DD", Pacific; only from dayKeyOf or a validated date-picker value
-export interface TimeRange { readonly start: Instant; readonly end: Instant; }   // end exclusive; only from dayRange (or, later, two user-picked instants)
-export interface Selection { readonly startDay: DayKey; readonly days: number; }   // what the user picked
-export type StepMs  = 900_000 | 3_600_000;        // 15 min | 1 h
+export interface TimeRange { readonly start: Instant; readonly end: Instant; }   // end exclusive
+export interface Selection { readonly startDay: DayKey; readonly days: number; }
 
-export interface Series<Q extends QuantityId = QuantityId> {   // a regular grid: t_i = start + i * stepMs
-  readonly quantity: Q;                          // unit and interp come from Quantities[Q], not stored here
-  readonly start: Instant;
-  readonly stepMs: StepMs;
-  readonly values: readonly (number | null)[];   // null = missing sample
-  readonly sourceId: SourceId;
+export interface NumberForecast {
+  readonly type: NumberTypeId;
+  readonly time: Instant;
+  readonly value: number | null;        // null = missing reading
+  readonly unit: UnitId;                // as stored; display conversion (°C later) happens only in format.ts
+  readonly source: SourceId;
 }
+export interface CategoryForecast {
+  readonly type: CategoryTypeId;
+  readonly time: Instant;
+  readonly value: Sky | Daylight | null; // no unit
+  readonly source: SourceId;
+}
+export type Forecast = NumberForecast | CategoryForecast;
 
-export interface Extreme { readonly t: Instant; readonly value: number; readonly type: ExtremeType; }
-export interface SunDay  { readonly day: DayKey; readonly sunrise: Instant; readonly sunset: Instant; }
-
-export interface Source { readonly id: SourceId; readonly name: string; readonly url: string; readonly compareUrl?: string; }
-export type SourceStatus =                       // a union, so "error" always has a reason and "fresh" a time
+export type SourceStatus =
   | { readonly state: "loading" }
   | { readonly state: "fresh" | "stale"; readonly fetchedAt: Instant }
   | { readonly state: "error"; readonly error: LoadError; readonly fetchedAt?: Instant };
 
-export interface ProviderResult {
-  readonly series: readonly Series[];
-  readonly extremes?: readonly Extreme[];
-  readonly sun?: readonly SunDay[];
-  readonly fetchedAt: Instant;
-}
-
-export interface ForecastSet {                   // immutable; the service replaces it, never edits it
-  readonly series: { readonly [Q in QuantityId]?: readonly Series<Q>[] };   // segments sorted, non-overlapping
-  readonly extremes: readonly Extreme[];
-  readonly sun: readonly SunDay[];
+export interface ForecastSet {                     // immutable; the service replaces it, never edits it
+  readonly forecasts: Partial<Record<ForecastTypeId, readonly Forecast[]>>;   // each list sorted by time
   readonly status: Readonly<Record<SourceId, SourceStatus>>;
 }
 ```
 
-Why a regular grid rather than `{t, value}[]`: both APIs already return fixed steps, lookup is
-one division instead of a search, the JSON is about half the size, and the cursor drag does
-no allocation.
+About 7,000 `Forecast` objects for 16 days (3 × 1,536 wind, 5 × 384 hourly, tide per day). That
+is small, so plain sorted lists win over anything cleverer.
 
-Why `Series[]` segments per quantity: Open-Meteo gives one 16-day segment, and tides arrive one
-file per day. `valueAt` picks the segment containing `t` (at most 16, scanned in order).
+### 3.4 Calculated, never stored (`model/lookup.ts`)
 
-### 3.3 Values at the cursor (`model/interp.ts`)
-
-```js
-valueAt(set: ForecastSet, q: QuantityId, t: Instant): number | null
-seriesAt(series: Series, t: Instant): number | null
-nextExtreme(set: ForecastSet, t: Instant): Extreme | null     // first extreme with e.t > t
-trendAt(set: ForecastSet, q: QuantityId, t: Instant): Trend | null  // sign of the next step's change
+```ts
+valueAt(set, type: NumberTypeId, t): number | null          // applies the type's Between rule
+categoryAt(set, type: CategoryTypeId, t): Sky | Daylight | null
+trendAt(set, type: NumberTypeId, t): Trend | null            // compares t with t + 10 min; |Δ| < 1/2 of the last decimal → steady
+nextOf(set, types: readonly NumberTypeId[], t): NumberForecast | null   // "next high or low" = nextOf(set, ["highTide", "lowTide"], t)
+forecastsIn(set, type, range): readonly Forecast[]           // for charts and tables
 ```
 
-Worked example, cursor at **3:15 PM, 2026-12-31** → `t = 1798758900000`:
+`Between` rules (find the readings either side of `t` by binary search):
 
-| Quantity | Segment start | stepMs | `i` | Reads |
-|---|---|---|---|---|
-| `windSpeed` | 1798704000000 | 900000 | 61 | `values[61]` exactly |
-| `airTemp` | 1798704000000 | 3600000 | 15.25 | 75 % of `values[15]` + 25 % of `values[16]` |
-| `precipAmount` | 1798704000000 | 3600000 | 15.25 | `values[16]` (the 3–4 PM total) |
-| `tideHeight` | 1798704000000 (today's file) | 900000 | 61 | `values[61]` |
+| Rule | Value at `t` | Used by |
+|---|---|---|
+| `line` | straight line between the readings before and after | wind, gust, tide, temperature |
+| `shortestTurn` | as `line`, the shorter way round the compass (350° → 10° passes 0°) | windDirection |
+| `hourEnding` | the reading at the end of the hour `t` falls in (Open-Meteo's 4 PM value covers 3–4 PM) | precipitation chance and amount |
+| `hold` | the last reading at or before `t` | sky, daylight |
+| `none` | only exact readings; never filled in | highTide, lowTide |
 
-### 3.4 Files and cache entries (the contracts between lanes)
+No reading on one side, or a `null` one, gives `null`, shown as "—". Whether Open-Meteo's hourly
+`weather_code` and precipitation describe the hour *before* their timestamp is checked against the
+fixture in commit 1; `hourEnding` / `hold` follow what it shows.
 
-`/data/tide/2026-12-31.json` — written at build time, read by `TideFileProvider`:
+Worked example, cursor at **3:15 PM, 2026-12-31**:
+
+| Type | Readings either side | Value |
+|---|---|---|
+| `wind` | 3:15 PM (exact) | that reading |
+| `temperature` | 3 PM and 4 PM | 75 % of 3 PM + 25 % of 4 PM |
+| `precipitationAmount` | the 4 PM reading | the 3–4 PM total |
+| `daylight` | last reading at or before: `day` at 7:23 AM | `day` |
+| `tide` + trend | 3:15 PM, then 3:25 PM higher | rising |
+| next high/low | first `highTide`/`lowTide` after 3:15 PM | high, 7:04 PM, 5.8 ft |
+
+### 3.5 Files and cache entries (the contracts between lanes)
+
+`/data/tide/2026-12-31.json`, written at build time and read by `TideFileProvider`. Pairs of
+`[time, feet]`, compact on the wire; the provider turns them into `Forecast` objects:
 
 ```json
 {
   "v": 1,
   "day": "2026-12-31",
-  "start": 1798704000000,
-  "stepMs": 900000,
-  "values": [5.12, 5.48, "… one per 15 min from start, through the next day's 00:00 (97 values; 93 or 101 on DST days)"],
-  "extremes": [
-    { "t": 1798727280000, "value": 8.06, "type": "high" },
-    { "t": 1798751580000, "value": 1.31, "type": "low" },
-    { "t": 1798772640000, "value": 5.84, "type": "high" }
-  ]
+  "tide":     [[1798704000000, 5.12], [1798704900000, 5.48], "… every 15 min through the next day's 00:00"],
+  "highTide": [[1798727280000, 8.06], [1798772640000, 5.84]],
+  "lowTide":  [[1798751580000, 1.31]]
 }
 ```
 
-`localStorage["biacwater:v1:openMeteo"]` — `{ "v": 1, "result": ProviderResult }`. `fetchedAt`
-inside the result decides its state: under 30 min `fresh`, 30 min – 24 h `stale`, older or
-unreadable → ignored. Bumping `v` retires old entries.
+`localStorage["biacwater:v1:openMeteo"]` holds `{ "v": 1, "fetchedAt": …, "forecasts": Forecast[] }`.
+Under 30 min old → `fresh`; 30 min – 24 h → `stale`; older or unreadable → ignored. Bumping `v`
+retires old entries.
 
 ---
 
@@ -359,27 +358,27 @@ unreadable → ignored. Bumping `v` retires old entries.
 
 ```ts
 interface Provider {
-  source: Source;
-  quantities: readonly QuantityId[];   // what it can supply
-  load(range: TimeRange, ctx: { signal: AbortSignal; now: Instant; available: TimeRange }): Promise<ProviderResult>;
+  source: SourceId;
+  load(range: TimeRange, ctx: { signal: AbortSignal; now: Instant; available: TimeRange }): Promise<readonly Forecast[]>;
 }
 ```
 
-Each provider is two parts: a thin `load` (builds the URL, calls `fetch`) and a pure
-`parse(raw, ctx) → ProviderResult` that tests run on saved fixtures.
+Each provider is a thin `load` (builds the URL, calls `fetch`) plus a pure `parse(raw) → Forecast[]`
+that tests run on saved fixtures. Its field map (`Record<TypesFrom<…>, string>`) also builds the
+request's field list, so adding a type to the map is what makes it fetched.
 
 | Provider | Runs | One request covers | Notes |
 |---|---|---|---|
-| `OpenMeteoProvider` | browser | always `available` (all 16 days), whatever `range` asks; all weather quantities, sun times | `forecast_days=16`, `minutely_15`, `hourly`, `daily`, `timeformat=unixtime`, kn/°F/inch |
+| `OpenMeteoProvider` | browser | always `available` (16 days), whatever `range` asks | `minutely_15`, `hourly`, `daily`, `timeformat=unixtime`, `timezone=America/Los_Angeles`, kn / °F / inch; sunrise → `daylight: day`, sunset → `daylight: night`; weather code → `Sky` |
 | `TideFileProvider` | browser | the day files inside `range`, in parallel | same origin; long `Cache-Control` |
-| `NoaaTideProvider` | build | 13 months, 15-min + high/low | `time_zone=gmt`, `datum=MLLW`, `interval=15` and `hilo` |
+| `NoaaTideProvider` | build | 13 months | `time_zone=gmt`, `datum=MLLW`, `interval=15` and `hilo` → the day files |
 
 ### 4.2 `WeatherService`
 
 ```ts
 createWeatherService({ providers, cache, fetch, now, timeoutMs = 5000 }): {
   load(range: TimeRange, onUpdate: (set: ForecastSet) => void): Promise<ForecastSet>;
-      // call it on every range change: providers whose data already covers `range` return at once
+      // call on every range change: providers whose data already covers `range` return at once
   prefetch(range: TimeRange): void;   // idle time: tide files for `available`
 }
 ```
@@ -389,21 +388,21 @@ What `load` does:
 2. For each provider, in parallel:
    - **Cache:** `fresh` → merge and emit, no fetch. `stale` → merge and emit, then fetch.
    - **Fetch:** `parse`, write to the cache, merge and emit `fresh`.
-   - **Timeout or failure:** if stale data exists, keep it with state `stale`; otherwise `error`.
+   - **Timeout or failure:** keep stale data with state `stale` if there is any; otherwise `error`.
 3. Resolve once every provider has settled.
 
-Merging returns a new `ForecastSet`. Identity changes only when data changes, which lets the
-selectors in §5.3 skip work.
+Merging returns a new `ForecastSet` whose identity changes only when data changes, so selectors
+(§5.3) can skip work.
 
 ### 4.3 Errors
 
 | What happens | Status | What the user sees |
 |---|---|---|
-| Open-Meteo slower than 5 s | `error: timeout` (or `stale` if cached) | Weather cards: "Couldn't load forecast" + Retry + source link |
-| Open-Meteo returns unexpected JSON | `error: parse` | Same as above |
-| Tide file 404 (past the build's year) | tide `error` | Tide card: "No tide data for this date" |
+| Open-Meteo slower than 5 s | `error: timeout` (or `stale` if cached) | Weather metrics: "Couldn't load forecast" + Retry + source link |
+| Open-Meteo returns unexpected JSON | `error: parse` | Same |
+| Tide file 404 (past the build's year) | tide `error` | "No tide data for this date" |
 | Offline, cache within 24 h | `stale` | Numbers + "as of 7:42 AM" |
-| `localStorage` full or blocked | cache skipped silently | Nothing; page works without a cache |
+| `localStorage` full or blocked | cache skipped | Nothing; the page works without it |
 
 ---
 
@@ -419,73 +418,73 @@ interface AppState {
 }
 ```
 
-`range` is derived by `selectRange(state)` (memoised), never stored, so it can't disagree with the
-selection.
+`range` is derived by `selectRange(state)`, never stored. Store: `createStore(initial)` →
+`{ get, set(next), subscribe(fn) → unsubscribe }`, about 20 lines.
 
-Store: `createStore(initial)` → `{ get, set(next), subscribe(fn) → unsubscribe }`, about 20 lines.
-
-Actions are pure `(state, …) → state`, one per human action:
-
-| Action | Rule |
+| Action (one per human action) | Rule |
 |---|---|
 | `init(now)` | `selection = {dayKeyOf(now), 1}`, `cursor = toMinute(now)`, `followNow: true` |
-| `pickDate(s, day, now)` | `selection.startDay = day` (clamped to `available`); today → cursor to now, `followNow: true`; other days → `onDay(s.cursor, day)`, `followNow: false` |
-| `pickLength(s, days)` (Later) | `selection.days = days`, clamped so the range stays inside `available` |
+| `pickDate(s, day, now)` | clamp to `available`; today → cursor to now, `followNow: true`; other days → `onDay(s.cursor, day)`, `followNow: false` |
+| `pickLength(s, days)` (Later) | clamp so the range stays inside `available` |
 | `moveCursor(s, t)` | `toMinute(t)`, clamped to `range`; `followNow: false` |
-| `goNow(s, now)` | same as `init`, keeping `selection.days` |
-| `tick(s, now)` | on each minute boundary; if `followNow`, move to `toMinute(now)` (and the selection to today at midnight); if the selection has fallen before today, move it to today |
+| `goNow(s, now)` | as `init`, keeping `selection.days` |
+| `tick(s, now)` | each minute boundary; if `followNow`, follow the clock (and the date at midnight); a selection that fell before today moves to today |
 
-Keys: ←/→ move 1 minute, PageUp/PageDown 1 hour, Home/End the range's edges, all via `moveCursor`.
-
+Keys: ←/→ 1 minute, PageUp/PageDown 1 hour, Home/End the range's edges, all via `moveCursor`.
 Invariants checked by tests: `cursor % MINUTE === 0`; `range.start ≤ cursor < range.end`;
-`range` lies inside `available`.
+`range` inside `available`.
 
-### 5.2 View models
+### 5.2 View models (display-ready; views format nothing)
+
+Every data view model carries the same `Status`, so loading / stale / error look the same everywhere.
 
 ```ts
+interface Status { state: LoadState; note?: string }        // note: "as of 7:42 AM", "Couldn't load forecast"
+
 interface HeroMetricVM {
-  id: HeroMetricId;                 // keys of heroMetrics in metrics.ts
-  label: string;                    // "Tide"
-  value: string;                    // "4.2"  ("—" when missing)
-  unit: string;                     // "ft"
-  detail?: string;                  // "Next low 12:38 AM · 2.2 ft"
+  forecast: Forecast | null;                                 // the value at the cursor (calculated), for anything that needs the raw number
+  text: { label: string; value: string; unit: string; detail?: string };   // "Tide" · "2.9" · "ft" · "Next high 7:04 PM · 5.8 ft"
   trend?: Trend;
-  dirDeg?: number;                  // wind arrow rotation
-  status: LoadState;
-  asOf?: string;                    // "as of 7:42 AM" when stale
+  icon: IconId;
+  rotateDeg?: number;                                        // windDirection only: arrow points downwind
+  status: Status;
   sourceUrl: string;
 }
 
-interface CursorVM { t: Instant; label: string; isNow: boolean; min: Instant; max: Instant; ariaValueText: string; }
-interface SelectionVM { startDay: DayKey; days: number; label: string; isToday: boolean; min: DayKey; max: DayKey; prev?: DayKey; next?: DayKey; }
-
-interface ChartVM {                  // drawing units: x 0–1000 across the day, y 0–100 top to bottom
-  id: ChartId;
-  paths: { d: string; role: "line" | "area" | "bars" | "gust" }[];
-  marks: { x: number; y: number; label: string; type: ExtremeType }[];
-  nightBands: { x0: number; x1: number }[];
-  xTicks: { x: number; label: string }[];   // 12a 6a 12p 6p
-  yTicks: { y: number; label: string }[];
-  arrows?: { x: number; deg: number }[];    // wind direction, every 3 h
+interface CursorVM {                                         // the hover card and the range input
+  t: Instant; label: string; isNow: boolean;                 // "Wed, Dec 30 · 4:12 PM"
+  min: Instant; max: Instant; ariaValueText: string;
+  rows: HeroMetricVM[];                                      // the same component, a subset chosen in markup
 }
 
-interface RowVM    { type: ExtremeType; time: string; value: string; }   // daily tides table
-interface SourceVM { id: SourceId; name: string; url: string; compareUrl?: string; state: LoadState; }
+interface ChartVM {                                          // handed to uPlot (§6)
+  id: ChartId;
+  range: TimeRange;
+  series: { type: NumberTypeId; style: "area" | "bars" | "line"; color: ColorToken; points: readonly [Instant, number | null][] }[];
+  marks: { t: Instant; value: number; label: string }[];     // "HIGH · 5:46 PM / 6.2"
+  arrows?: { t: Instant; rotateDeg: number }[];              // wind direction, every 3 h
+  night: { start: Instant; end: Instant }[];                 // from daylight
+  yRange: [number, number];                                  // stable across days (tide includes 0)
+  status: Status;
+}
+
+interface SelectionVM { startDay: DayKey; days: number; label: string; isToday: boolean; min: DayKey; max: DayKey; prev?: DayKey; next?: DayKey; }
+interface TableVM     { columns: string[]; rows: string[][]; status: Status }   // daily tides, sun times
+interface SourceVM    { id: SourceId; name: string; url: string; compareUrl?: string; status: Status }
 ```
 
-Example `selectHeroMetrics` output at 3:15 PM, 2026-12-31:
+Example `selectHeroMetrics` output at 3:15 PM, 2026-12-31 (values illustrative):
 
 ```json
 [
-  { "id": "tide", "label": "Tide", "value": "2.9", "unit": "ft", "trend": "rising",
-    "detail": "Next high 7:04 PM · 5.8 ft", "status": "ok", "sourceUrl": "https://tidesandcurrents.noaa.gov/stationhome.html?id=9414523" },
-  { "id": "wind", "label": "Wind", "value": "5", "unit": "kt", "detail": "gusts 7 · E", "dirDeg": 88,
-    "status": "ok", "sourceUrl": "https://open-meteo.com/" },
-  { "id": "temp", "label": "Air", "value": "55", "unit": "°F", "status": "stale", "asOf": "as of 2:48 PM",
-    "sourceUrl": "https://open-meteo.com/" }
+  { "text": { "label": "Tide", "value": "2.9", "unit": "ft", "detail": "Next high 7:04 PM · 5.8 ft" },
+    "trend": "rising", "icon": "wave", "status": { "state": "fresh" } },
+  { "text": { "label": "Wind", "value": "5", "unit": "kt" }, "icon": "wind", "status": { "state": "fresh" } },
+  { "text": { "label": "Gusts", "value": "7", "unit": "kt" }, "icon": "gust", "status": { "state": "fresh" } },
+  { "text": { "label": "Direction", "value": "E", "unit": "" }, "icon": "arrow", "rotateDeg": 268,
+    "status": { "state": "stale", "note": "as of 2:48 PM" } }
 ]
 ```
-(Values in the example are illustrative.)
 
 ### 5.3 Selectors (pure, memoised on input identity)
 
@@ -493,48 +492,59 @@ Example `selectHeroMetrics` output at 3:15 PM, 2026-12-31:
 selectRange(state): TimeRange
 selectAvailable(now): TimeRange
 selectSelection(state, now): SelectionVM
-selectCursor(state, set): CursorVM
-selectHeroMetrics(state, set, ids?: readonly HeroMetricId[]): HeroMetricVM[]   // ids picks a subset for a container
-selectChart(id: ChartId, state, set): ChartVM                      // depends on range + set, NOT cursor
-selectCursorX(state): number                                   // 0–1000 across range; the only thing a drag changes
-selectTideRows(state, set): RowVM[]
+selectHeroMetrics(state, set, ids?: readonly HeroMetricId[]): HeroMetricVM[]   // ids = a container's subset
+selectCursor(state, set, rowIds: readonly HeroMetricId[]): CursorVM
+selectChart(id: ChartId, state, set): ChartVM                // depends on range + set, NOT cursor
+selectTideTable(state, set): TableVM
 selectSources(set): SourceVM[]
 ```
 
-Drag cost: `selectChart` results are reused while the range is unchanged; a drag step recomputes
-`selectCursorX` + `selectHeroMetrics` (a few index calculations), batched per animation frame.
+A drag step recomputes only `selectCursor` / `selectHeroMetrics` (binary searches), batched per
+animation frame; `selectChart` is reused until the range or data changes.
 
-### 5.4 Registry (`model/metrics.ts`) — the one place a metric is described
+### 5.4 Presentation registries (`model/presentation.ts`)
+
+What appears on screen, keyed by forecast type. All ids are type-checked.
 
 ```ts
-export const heroMetrics = {
-  tide: { label: "tideHeight", quantity: "tideHeight", decimals: 1, trend: true, detail: "nextExtreme" },
-  wind: { label: "windSpeed",  quantity: "windSpeed",  decimals: 0, detail: ["windGust", "windDir"] },
-  temp: { label: "airTemp",    quantity: "airTemp",    decimals: 0 },
-} as const satisfies Record<string, HeroMetricDef>;   // HeroMetricDef.quantity: QuantityId, so a typo fails to compile
-export type HeroMetricId = keyof typeof heroMetrics;
+export const HeroMetrics = {
+  tide:                { icon: "wave", trend: true, detail: "nextTide" },
+  wind:                { icon: "wind" },
+  windGust:            { icon: "gust" },
+  windDirection:       { icon: "arrow" },
+  temperature:         { icon: "thermometer" },
+  precipitationChance: { icon: "drop" },
+  sky:                 { icon: "cloud" },
+  daylight:            { icon: "sun", detail: "sunTimes" },
+} as const satisfies Partial<Record<ForecastTypeId, HeroMetricDef>>;
+export type HeroMetricId = keyof typeof HeroMetrics;
 
-export const charts = {
-  tide: { quantities: ["tideHeight"], style: "area", marks: "extremes", night: true },
-  wind: { quantities: ["windSpeed", "windGust"], style: "bars", arrows: "windDir" },
+export const Charts = {
+  tide:          { series: [{ type: "tide", style: "area" }], marks: ["highTide", "lowTide"], night: true },
+  wind:          { series: [{ type: "wind", style: "bars" }, { type: "windGust", style: "line" }], arrows: "windDirection", night: true },
+  temperature:   { series: [{ type: "temperature", style: "line" }], night: true },
+  precipitation: { series: [{ type: "precipitationAmount", style: "bars" }] },
 } as const satisfies Record<string, ChartDef>;
-export type ChartId = keyof typeof charts;
+export type ChartId = keyof typeof Charts;
 ```
-
-`label` is a key of `copy.ts` (typed, so it must exist); tests read the same keys. The view's
-`data-ids` attribute is parsed against `HeroMetricId` and unknown ids fail a test.
 
 ---
 
 ## 6. View layer (shape fixed; the look is open)
 
-- Liquid components render the static skeleton with slots: `hero-metric.liquid`
-  (`data-hero="tide"`), `chart.liquid` (`data-chart="tide"`), `date-bar.liquid`, `cursor.liquid`.
-- `render*(el, vm)` functions are idempotent and write only text, attributes and SVG `d`.
-- Containers (summary card, phone strip, desktop cursor card) are lists of `hero-metric`
-  slots with `data-ids="tide,wind,gust"`; which metrics and in what order is markup, not code.
-- The cursor is a native range input (`min`/`max` from `range`, `step` one minute,
-  `aria-valuetext`) layered with pointer drag on the charts; both call `moveCursor`.
+- Liquid components render the static skeleton with slots: `hero-metric.liquid`, `time-chart.liquid`,
+  `hover-card.liquid`, `date-bar.liquid`, `data-table.liquid`, `source-list.liquid`, `status-note.liquid`.
+  Rules, states and the component list: [design system](design-system.md).
+- Containers (summary card, phone strip, hover card) list hero-metric slots with
+  `data-ids="tide,wind,windGust"`; which metrics and in what order is markup, not code. Unknown ids
+  fail a test.
+- **Charts: uPlot** (23 KB gzipped, checked; Chart.js was 64 KB). `renderChart(el, vm)` turns a
+  `ChartVM` into uPlot data (x in seconds) and options; colours are read from the CSS tokens at start.
+  All charts share one cursor (`cursor.sync`); the hover card shows `CursorVM.rows`, so values come
+  from `valueAt` (exact to the minute), not from uPlot's nearest point.
+- The cursor is also a native range input (`min`/`max` from `range`, one-minute `step`,
+  `aria-valuetext`); pointer drag and keys both call `moveCursor`. Charts are canvas, so the range
+  input and the tides table are the accessible path.
 
 What the final layout looks like is in [PLAN: Next](../PLAN.md#next).
 
@@ -544,9 +554,10 @@ What the final layout looks like is in [PLAN: Next](../PLAN.md#next).
 
 | Change | Touch | Don't touch |
 |---|---|---|
-| New quantity from Open-Meteo (UV, visibility) | one entry in `Quantities` (+ `Units` if new); one mapping line + fixture in `open-meteo.ts`; hero/chart registry entry; `copy.ts` entry (the compiler asks for it) | service, store, selectors, views |
-| New source (e.g. NWS as backup) | new provider file + fixture; add to `providers` in `app.js`; service picks the first provider that lists a quantity, the next one on error | model, view models, views |
-| "Measured now" from NOAA | `NoaaObservedProvider` returning a 1-point `Series` per quantity + `kind: "observed"` on `Series` | selectors only add a detail line |
+| New forecast type from Open-Meteo (UV, visibility) | one `ForecastTypes` entry (+ `Units` if new); one field-map line + refreshed fixture in `open-meteo.ts`; `copy.ts` wording (compiler asks); a `HeroMetrics` / `Charts` entry to show it | service, lookup, store, selectors, views |
+| New category (e.g. sea state) | a new enum + a `ForecastTypes` entry with `kind: "category"` | the same |
+| New source (e.g. NWS as backup) | a provider file + fixture; add to `providers` in `app.ts`; `Sources` entry | model, view models, views |
+| "Measured now" from NOAA | `NoaaObservedProvider` + a `kind` field (`forecast` / `observed`) on `Forecast` | selectors add one detail line |
 | °C switch | `format.ts` + a `units` field in `AppState` | model, service |
 | Go/no-go verdict | one selector `selectVerdict(state, set, thresholds)` | everything else |
 
@@ -556,18 +567,18 @@ What the final layout looks like is in [PLAN: Next](../PLAN.md#next).
 
 - `time: dayRange(day, 1).start is Pacific midnight in winter and summer`
 - `time: dayRange lasts 23 h on 2027-03-14, 25 h on 2027-11-07, 71 h for 3 days from 2027-03-13, 384 h for 16 days`
-- `time: onDay maps a skipped 2:30 AM to 3:30 AM`
-- `time: onDay keeps 7:00 AM across DST`
+- `time: onDay maps a skipped 2:30 AM to 3:30 AM; keeps 7:00 AM across DST`
 - `time: formatTime labels the repeated 1 AM hour PDT then PST`
-- `interp: valueAt is defined at 11:59 PM (tide file carries next 00:00)`
-- `interp: linear, circular (350→10 passes 0), nearest, bucketEnding, null neighbour`
-- `open-meteo: fixture parses to 1536 wind, 384 hourly, 16 sun days; instants ×1000`
-- `noaa: fixture parses to 96 values/day and matches the day's high/low`
+- `lookup: line, shortestTurn (350→10 passes 0), hourEnding, hold, none; null neighbour → null`
+- `lookup: valueAt(tide) is defined at 11:59 PM (tide file carries the next 00:00)`
+- `lookup: trendAt rising/falling/steady; nextOf finds 7:04 PM high after 3:15 PM`
+- `open-meteo: fixture parses to 1,536 × 3 wind forecasts, 384 × 4 hourly, 32 daylight; unknown weather code → Sky.unknown`
+- `noaa: fixture parses to 15-min tide and NOAA's high/low times for the day`
 - `tide file: schema v1; ends at the next day's 00:00; today → +15 plus 60 days exist`
 - `service: fresh cache skips fetch; stale paints then refetches; timeout → error; failure keeps stale`
+- `service: load(range) fetches only the tide files inside range; Open-Meteo once for available`
 - `actions: pickDate keeps wall-clock time and clamps to available; tick moves a past selection to today`
-- `service: load(range) fetches only the tide files inside range; Open-Meteo is requested once for available`
-- `selectors: hero metrics at 3:15 PM on the fixture equal the expected strings`
+- `selectors: hero metrics at 3:15 PM on the fixtures equal the expected text`
+- `presentation: every data-ids value is a HeroMetricId; every ChartVM status renders`
 - `layers: no import crosses the layer table`
-- `enums: every QuantityId has copy, a unit whose Dimension has a formatter, and a Series in the fixtures` (the compiler covers copy; this checks the fixtures)
 - `gate: tsc --noEmit passes with strict settings`

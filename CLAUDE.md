@@ -18,6 +18,8 @@ project are in `~/.claude/CLAUDE.md`; this file adds only what's specific here.
   time ([PRD: Data sources](prd.md#data-sources)).
 - Custom JS under 50 lines total (a test enforces it; to be raised for the data/graph
   script, see `PLAN.md`). Prefer CSS.
+- New UI = a view model + a component + fixtures for every state + a row in
+  [design system: Components](docs/design-system.md#12-components). Reuse a component first.
 - `prefers-reduced-motion` respected; visible `:focus-visible`; touch targets ≥ 24px;
   every non-decorative image or SVG has alt text.
 - `npm run gate` must pass before committing (known failures listed in `PLAN.md`).
