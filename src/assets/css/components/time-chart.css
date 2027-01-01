@@ -24,3 +24,21 @@
 .u-under { overflow: hidden; }
 .uplot canvas { display: block; position: relative; inline-size: 100%; block-size: 100%; }
 .u-over { touch-action: pan-y; }
+
+/* Chart key (design system §8: each series named, told apart by shape as well as colour). */
+.chart-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs) var(--space-s);
+  margin: var(--space-xs) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-s);
+  color: var(--muted);
+}
+.chart-key li { display: inline-flex; align-items: center; gap: var(--space-xs); }
+.key-swatch { display: inline-block; inline-size: 0.75rem; block-size: 0.75rem; }
+.key-bar { background: var(--c-wind); }
+.key-line { block-size: 0.1875rem; background: var(--c-gust); }
+.key-night { background: var(--night); outline: 1px solid var(--line); }
+.key-arrow { inline-size: 1rem; block-size: 1rem; stroke: currentColor; fill: none; }
