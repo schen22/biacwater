@@ -9,6 +9,8 @@ import type { CategoryForecast, Forecast, ForecastSet, Instant, NumberForecast, 
 
 const NONE: readonly never[] = [];
 const TREND_AHEAD = 10 * MINUTE;
+/** Readings further apart than this are a gap: nothing is drawn or interpolated across it (PRD, DS §6). */
+export const MAX_GAP = 120 * MINUTE;
 
 const listOf = (set: ForecastSet, type: ForecastTypeId): readonly Forecast[] => set.forecasts[type] ?? NONE;
 
@@ -47,7 +49,7 @@ export function valueAt(set: ForecastSet, type: NumberTypeId, t: Instant): numbe
   if (!next || next.value === null) return null;
   if (next.time === t) return between === Between.shortestTurn ? compass(next.value) : next.value;
   const prev = list[i - 1];
-  if (!prev || prev.value === null) return null;
+  if (!prev || prev.value === null || next.time - prev.time > MAX_GAP) return null;
   const part = (t - prev.time) / (next.time - prev.time);
   return between === Between.shortestTurn
     ? compass(prev.value + turn(prev.value, next.value) * part)

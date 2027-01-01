@@ -29,7 +29,7 @@ const forecasts: ForecastSet["forecasts"] = {
   lowTide: [num("lowTide", at(13, 2), 1.2)],
   wind: [num("wind", at(15), 5), num("wind", at(16), 5)],
   windGust: [num("windGust", at(15), 7), num("windGust", at(16), 7)],
-  windDirection: [num("windDirection", at(0), 88), num("windDirection", at(24), 88)],
+  windDirection: Array.from({ length: 25 }, (_, h) => num("windDirection", at(h), 88)), // hourly, no gaps
   temperature: [num("temperature", at(15), 55.4), num("temperature", at(16), 55.4)],
   precipitationChance: [num("precipitationChance", at(16), 20)],
   precipitationAmount: [num("precipitationAmount", at(16), 0.6)],
@@ -152,9 +152,9 @@ test('selectors: empty range says "No forecast for this date"', () => {
   }
   assert.deepEqual(selectTideTable(far, set, at(15, 15)).status, none);
   assert.deepEqual(selectChart("tide", state, set, now).status, { state: "fresh" });
-  // A source that isn't fresh keeps its own note.
+  // Cached (stale) data keeps its "as of" note beside the empty-date one (PRD failure conditions).
   const stale: ForecastSet = { forecasts, status: { noaa: { state: "stale", fetchedAt: at(7, 42) }, openMeteo: fresh } };
-  assert.equal(selectTideTable(far, stale, at(15, 15)).status.note, "as of 7:42 AM");
+  assert.equal(selectTideTable(far, stale, at(15, 15)).status.note, "No forecast for this date · as of 7:42 AM");
 });
 
 test("selectors: stale note carries the date when not today", () => {
@@ -211,4 +211,10 @@ test("selectors: next tide after the selected day shows its date", () => {
   const lateSet: ForecastSet = { ...set, forecasts: { ...set.forecasts, highTide: [num("highTide", at(31, 4), 5.84)] } };
   const tide = selectHeroMetrics(late, lateSet, at(23, 0), ["tide"])[0];
   assert.match(tide?.text.detail ?? "", /^Next high Fri, Jan 1 · 7:04 AM/);
+});
+
+test("lookup: no value is made up across a gap longer than 2 h", () => {
+  const gappy: ForecastSet = { ...set, forecasts: { ...forecasts, tide: [num("tide", at(10), 2), num("tide", at(14), 4)] } };
+  const tide = selectHeroMetrics(moveCursor(state, at(12)), gappy, at(12), ["tide"])[0];
+  assert.deepEqual([tide?.text.value, tide?.text.reason], ["—", "No forecast for this time"]);
 });

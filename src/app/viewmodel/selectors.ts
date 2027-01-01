@@ -2,7 +2,7 @@
 import { Daylight, LoadState, Sources } from "../model/enums.ts";
 import type { SourceId } from "../model/enums.ts";
 import { ForecastTypes, isNumberType } from "../model/forecast-types.ts";
-import { categoryAt, forecastsIn, nextOf, trendAt, valueAt } from "../model/lookup.ts";
+import { categoryAt, forecastsIn, MAX_GAP, nextOf, trendAt, valueAt } from "../model/lookup.ts";
 import { Charts, HeroMetrics, heroMetricIds } from "../model/presentation.ts";
 import type { ChartDef, ChartId, HeroMetricDef, HeroMetricId } from "../model/presentation.ts";
 import { asInstant, dayKeyOf, dayRange, formatTime, hourOf, MINUTE, toMinute } from "../model/time.ts";
@@ -18,7 +18,6 @@ const TICK_HOURS = 3;
 /** The longest native step: how far past the range a line's closing reading may be. */
 const MAX_STEP = 60 * MINUTE;
 /** Readings further apart than this are a gap in the data. */
-const MAX_GAP = 120 * MINUTE;
 
 /** Remembers the last call: the same arguments (by identity) return the same result. */
 function lastCall<A extends unknown[], R>(fn: (...args: A) => R): (...args: A) => R {
@@ -58,13 +57,15 @@ const statusOf = (set: ForecastSet, source: SourceId, now: Instant): Status => f
 /** The source's status, noting when it is fresh yet has no reading for the selected dates. */
 function rangeStatus(set: ForecastSet, source: SourceId, readings: readonly NumberForecast[], now: Instant): Status {
   const status = statusOf(set, source, now);
-  if (status.state !== LoadState.fresh || readings.some((f) => f.value !== null)) return status;
-  return { ...status, note: words.noForecastDate };
+  const arrived = status.state === LoadState.fresh || status.state === LoadState.stale;
+  if (!arrived || readings.some((f) => f.value !== null)) return status;
+  // Cached data keeps its "as of" note beside the empty-date one.
+  return { ...status, note: status.note ? `${words.noForecastDate} · ${status.note}` : words.noForecastDate };
 }
 
 /** The hover reason for a "—" (DS §4): only when the data arrived; loading and error speak through the status note. */
 const missing = (value: string, status: Status): { reason?: string } =>
-  value === NO_VALUE && (status.state === "fresh" || status.state === "stale") ? { reason: words.noForecastTime } : {};
+  value === NO_VALUE && (status.state === LoadState.fresh || status.state === LoadState.stale) ? { reason: words.noForecastTime } : {};
 
 function nextTide(set: ForecastSet, t: Instant): string | undefined {
   const next = nextOf(set, ["highTide", "lowTide"], t);
