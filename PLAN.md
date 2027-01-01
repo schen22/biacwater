@@ -126,3 +126,6 @@ None.
   Claude from 9 AM.
 - 2026-12-31 · Sarah asked to deploy: M4 + her UI feedback live at biacwater.pages.dev (commit 18d14f1,
   live NOAA build, 396 tide days, browser check ok). Its latest UI commits hadn't had Gate 2 yet.
+- 2027-01-01 · Cheaper reviews (Sarah: all five): `reviewer` agent with read-only tools; diffs without
+  tests/fixtures; gate-enforced checks not re-checked; < ~150 lines → one reviewer with both lenses;
+  8 calls, ≤ 10-line reports. Measure on the next batch (tonight's: 53–87k each).

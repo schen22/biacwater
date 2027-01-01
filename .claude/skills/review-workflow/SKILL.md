@@ -26,8 +26,17 @@ installs it. Only the full gate builds, smoke-tests `npm run serve` and checks t
 | **Design** | [Design system](../../../docs/design-system.md) (every section the code touches + the Checks list) and the PRD's user-facing requirements | strings, states, accessibility, tokens |
 | **Engineering** | [System design](../../../docs/system-design.md) contracts and the PRD's functional requirements and failure conditions | functional correctness, code quality, tests |
 
-Both Sonnet, read-only, diff only, blockers and should-fix. Findings are fixed forward (a new
-commit), never by reverting. A doc-vs-doc conflict goes to Sarah, not into code.
+Both use the `reviewer` agent (`.claude/agents/reviewer.md`: read-only tools, Sonnet, 8 calls,
+≤ 10-line report). Findings are fixed forward (a new commit), never by reverting. A doc-vs-doc
+conflict goes to Sarah, not into code.
+
+**Keep reviews cheap** (Sarah, 2027-01-01):
+- Batch under ~150 changed source lines: Gate 1 plus **one** `reviewer` with both lenses. Two
+  reviewers from ~150 lines up.
+- Diff without tests, fixtures and lockfiles:
+  `git diff <base>..HEAD -- src scripts ':!test' ':!*.json' > <scratch>/batch.diff`.
+- Brief lists what the gate enforces so it isn't re-checked (the agent file says it too).
+- Paste only the doc sections the diff touches.
 
 ## Reviewer briefs (Gate 1 lens and every Gate 2 helper)
 
