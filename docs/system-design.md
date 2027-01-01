@@ -194,7 +194,7 @@ Everything else (trend, next tide, value at 4:12 PM, status) is calculated, not 
 | `temperature` | number | fahrenheit | 0 | `line` | openMeteo | hourly |
 | `precipitationChance` | number | percent | 0 | `hourEnding` | openMeteo | hourly |
 | `precipitationAmount` | number | inches | 2 | `hourEnding` | openMeteo | hourly |
-| `sky` | category (`Sky`) | — | — | `hold` | openMeteo | hourly |
+| `sky` | category (`Sky`) | — | — | `hourEnding` | openMeteo | hourly |
 | `daylight` | category (`Daylight`) | — | — | `hold` | openMeteo | 2 a day: `day` at sunrise, `night` at sunset |
 
 ```ts
@@ -208,7 +208,7 @@ export const ForecastTypes = {
   temperature:         { kind: "number",   unit: "fahrenheit", decimals: 0, between: "line",         source: "openMeteo" },
   precipitationChance: { kind: "number",   unit: "percent",    decimals: 0, between: "hourEnding",   source: "openMeteo" },
   precipitationAmount: { kind: "number",   unit: "inches",     decimals: 2, between: "hourEnding",   source: "openMeteo" },
-  sky:                 { kind: "category", values: "Sky",      between: "hold",                      source: "openMeteo" },
+  sky:                 { kind: "category", values: "Sky",      between: "hourEnding",                source: "openMeteo" },
   daylight:            { kind: "category", values: "Daylight", between: "hold",                      source: "openMeteo" },
 } as const satisfies Record<string, ForecastTypeDef>;
 
@@ -314,13 +314,14 @@ forecastsIn(set, type, timeRange): readonly Forecast[]           // for charts a
 |---|---|---|
 | `line` | straight line between the readings before and after | wind, gust, tide, temperature |
 | `shortestTurn` | as `line`, the shorter way round the compass (350° → 10° passes 0°) | windDirection |
-| `hourEnding` | the first reading at or after `t` (Open-Meteo's 4 PM value covers 3:00–4:00; at exactly 4:00 it is the 4 PM value). Chart bars span the hour before each reading | precipitation chance and amount |
-| `hold` | the last reading at or before `t` (needs only that one). Before the first reading: `daylight` takes the opposite of its first value (night before the first sunrise); `sky` gives `null` | sky, daylight |
+| `hourEnding` | the first reading at or after `t` (Open-Meteo's 4 PM value covers 3:00–4:00; at exactly 4:00 it is the 4 PM value). Chart bars span the hour before each reading | precipitation chance and amount, sky |
+| `hold` | the last reading at or before `t` (needs only that one). Before the first reading, `daylight` takes the opposite of its first value (night before the first sunrise) | daylight |
 | `none` | only exact readings; never filled in | highTide, lowTide |
 
-For `line`, `shortestTurn` and `hourEnding`, no reading on a needed side, or a `null` one, gives `null`, shown as "—". Whether Open-Meteo's hourly
-`weather_code` and precipitation describe the hour *before* their timestamp is checked against the
-fixture in commit 1; `hourEnding` / `hold` follow what it shows.
+For `line`, `shortestTurn` and `hourEnding`, no reading on a needed side, or a `null` one, gives `null`, shown as "—". Open-Meteo's docs (checked
+2026-12-31): precipitation and its probability are "preceding hour"; `weather_code` is the preceding
+hour for rain codes and instant for cloud and fog, so `hourEnding` can show fog up to an hour late.
+`wind_gusts_10m` is the preceding 15-minute maximum.
 
 Worked example, cursor at **3:15 PM, 2026-12-31**:
 
