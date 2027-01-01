@@ -5,16 +5,13 @@ What to build: [PRD](prd.md). How: [system design](docs/system-design.md).
 
 ## Now
 
-- Agree the implementation plan: system design, reused components, functions, data types,
-  checks.
+- Sarah: visual sign-off on M4 (`npm run serve:live` → http://localhost:8080), then confirm the
+  milestone before any Cloudflare deploy.
 
 ## Next
 
 - Finalize the view layer's look (containers, order, which hero metrics each shows). Agreed so
   far: a set of hero-metric components, each rendered from one `HeroMetricVM`.
-- Build-time tide data (NOAA → one static file per day).
-- Open-Meteo client + browser cache of the last good response.
-- Metric card, time cursor, date picker; tide and wind cards (P0).
 - Replace the placeholder palette in `tokens.css` and verify contrast pairs in
   `docs/design-system.md`; replace `wk-wordmark.liquid`.
 - Deploy to Cloudflare Pages (`biacwater.pages.dev`) + monthly scheduled rebuild.
@@ -51,6 +48,12 @@ None.
 
 - Original PRD committed; PRD v2 written.
 - Scaffolded from web-kit 0.1.0 starter.
+- 2026-12-31 · M1 toolchain, gates (fast in the pre-commit hook; full adds build, serve smoke,
+  headless browser check, 50 KB budget), model contracts, time.ts, tokens.
+- 2026-12-31 · M2 build-time tide day files (NOAA, 13 months); M3 Open-Meteo parser, lookups,
+  WeatherService + cache, store/actions/selectors/view models.
+- 2026-12-31 · M4 page: date bar, summary card, tide table, tide and wind charts (uPlot), shared
+  cursor + hover card, footer credits. JS+CSS 42.5 KB gz. Every batch reviewed (design + engineering).
 
 ## Decisions
 

@@ -61,3 +61,7 @@ every project → `~/.claude` (see `~/.claude/CLAUDE.md`).
   uses must be exercised by the gate (`scripts/serve-smoke.sh`, `scripts/browser-check.sh`).
 - 2026-12-31 · Browsers: only `scripts/browser-check.sh` (headless, throwaway profile, inside the
   sandbox; Sarah approved). Helper briefs say "never launch a browser"; never puppeteer, never her profile.
+- 2026-12-31 · Lane helpers ran 80–100k tokens each (cause: reading selectors/view code plus full
+  gate runs per commit). Keep lanes to one component family; paste VM types instead of pointing at files.
+- 2026-12-31 · Reviewers given only the system design passed code that broke the PRD and design
+  system (11 findings). Every brief pastes all three docs (review-workflow skill).
