@@ -42,6 +42,7 @@ one-liners in `PLAN.md`.
 | `CLAUDE.md` | Rules for any agent session (keep under ~80 lines) |
 | `PLAN.md` | Now / Next / Later / Done + dated Decisions |
 | `prd.md` | What to build and how success is judged |
+| `docs/system-design.md` | Time, data, service and view-model contracts |
 | `docs/design-system.md` | Live CSS rules |
 | `.claude/skills/` | This repo's additions to the user-level `commit` / `review-gates` skills |
 

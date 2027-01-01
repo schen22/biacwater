@@ -1,7 +1,7 @@
 # Plan
 
 Status is rewritten in place. **Decisions** is append-only — newest last.
-What to build: [PRD](prd.md).
+What to build: [PRD](prd.md). How: [system design](docs/system-design.md).
 
 ## Now
 
@@ -48,3 +48,13 @@ None.
   Today → +16 days. Cursor in 15-min steps across the whole day.
 - 2026-12-31 · Performance targets are measured, then re-evaluated; they do not block.
 - 2026-12-31 · Host at `biacwater.pages.dev` ($0). No custom domain.
+- 2026-12-31 · Date range is today → +15, not +16: Open-Meteo rejects `forecast_days` > 16
+  (checked). PRD fixed in the first build commit.
+- 2026-12-31 · Commits use the GitHub noreply address; the 5 local commits were rewritten
+  before any push.
+- 2026-12-31 · Cursor moves on click/drag, stays when the pointer leaves, tracks the clock
+  only while "Now" is on. Phone: one pinned strip (date + tide, wind, gusts), revisit in testing.
+- 2026-12-31 · Monthly rebuild: Cloudflare Worker cron → Pages deploy hook. System font.
+  Stale forecast shown, labelled, for up to 24 h.
+- 2026-12-31 · All times are epoch-ms instants; Pacific only when formatting. Data is
+  regular-grid `Series` per quantity ([system design](docs/system-design.md)).
